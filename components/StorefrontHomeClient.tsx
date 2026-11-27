@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { HomepageConfig, HomepageItem } from "@/lib/homepage-api";
 
 export type HomeProduct = {
@@ -20,6 +20,51 @@ function formatPrice(value: number) {
   return new Intl.NumberFormat("vi-VN").format(value) + "đ";
 }
 
+
+
+// Decorative Unicode letters are characters, not CSS fonts.
+function plainCardText(value: string) {
+  return value.replace(/[\u{1D400}-\u{1D7FF}\u2102\u210A-\u2113\u2115\u2119-\u211D\u2124\u2128\u212C-\u212D\u212F-\u2131\u2133-\u2134\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]/gu, ch => {
+    const normalized = ch.normalize("NFKC");
+    return /^[A-Za-z0-9]$/.test(normalized) ? normalized : ch;
+  });
+}
+function cardCaptionHeight(value: unknown): number {
+  if (value == null || value === "") return 96;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(48, Math.min(200, Math.round(n))) : 96;
+}
+function safeCardFont(value: unknown): string {
+  // Only a local font name, never CSS declarations, URL or markup.
+  const name = String(value ?? "").trim().replace(/^["']|["']$/g, "");
+  return /^[A-Za-z][A-Za-z0-9 ._-]{0,59}$/.test(name) ? name : "";
+}
+
+function miniCaptionText(item: HomepageItem, key: "titleVi" | "subtitleVi") {
+  const style = (item as HomepageItem & {style?: Record<string, any>}).style || {};
+  return style.pasteFontMode === "CMS" ? plainCardText(item[key] || "") : item[key] || "";
+}
+function miniCaptionStyle(item: HomepageItem): CSSProperties {
+  const style = (item as HomepageItem & {style?: Record<string, any>}).style || {};
+  const height = cardCaptionHeight(style.captionHeightPx);
+  return {height, minHeight:height, flexBasis:height,
+    textAlign:style.textAlign==="CENTER"?"center":style.textAlign==="RIGHT"?"right":"left"};
+}
+function miniCaptionLineStyle(item: HomepageItem, key: "titleVi" | "subtitleVi"): CSSProperties {
+  const style = (item as HomepageItem & {style?: Record<string, any>}).style || {};
+  const title=key==="titleVi";
+  const ts=cmsItemTextStyle(item);
+  const font=title?ts.titleFont:ts.subtitleFont;
+  const source=style.pasteFontMode!=="CMS"?safeCardFont(style.pastedCardFonts?.[key]):"";
+  const size=title?style.titleFontSizePx:style.subtitleFontSizePx;
+  const n=Number(size);
+  return {
+    fontFamily:source?`"${source}", ${font}`:font,
+    ...(size!=null&&size!==""&&Number.isFinite(n)?{fontSize: title?Math.max(12,Math.min(120,n)):Math.max(8,Math.min(40,n))}:{}),
+    ...(title&&style.titleFontWeight!=null&&Number.isFinite(Number(style.titleFontWeight))?{fontWeight:ts.titleFontWeight}:{}),
+    ...(title&&style.titleLineHeight!=null&&Number.isFinite(Number(style.titleLineHeight))?{lineHeight:ts.titleLineHeight}:{}),
+  };
+}
 
 function cmsItemTextStyle(item: HomepageItem | null | undefined) {
   const style = ((item as any)?.style || {}) as Record<string, any>;
@@ -275,7 +320,7 @@ export default function StorefrontHomeClient({
             <div className="the1970-editorial-grid">
               {heroItem ? (
                 <div className="editorial-hero">
-                  <HeroSlider item={heroItem} fallbackImage="" />
+                  <HeroSlider item={heroItem} fallbackImage="" className="editorial-hero-image" />
                   <div className="editorial-hero-overlay" />
 
                   {(heroItem.subtitleVi ||
@@ -340,17 +385,19 @@ export default function StorefrontHomeClient({
               <div className="editorial-side">
                 {introItem ? (
                   <div className="editorial-intro has-bg">
-                    {firstImage(introItem) ? (
-                      <div className="editorial-intro-bg">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={firstImage(introItem)}
-                          alt={introItem.titleVi || introItem.subtitleVi || ""}
-                        />
-                      </div>
+                    {introItem.images?.some((image) =>
+                      String(image?.url || "").trim(),
+                    ) ? (
+                      <HeroSlider
+                        item={introItem}
+                        fallbackImage=""
+                        className="editorial-intro-bg"
+                      />
                     ) : null}
 
-                    {firstImage(introItem) ? (
+                    {introItem.images?.some((image) =>
+                      String(image?.url || "").trim(),
+                    ) ? (
                       <div className="editorial-intro-overlay" />
                     ) : null}
 
@@ -420,9 +467,12 @@ export default function StorefrontHomeClient({
                 ) ? (
                   <div className="editorial-mini-grid">
                     {miniItems.map((item) => {
-                      const image = firstImage(item);
+                      const hasImage = item.images?.some((image) =>
+                        String(image?.url || "").trim(),
+                      );
+
                       if (
-                        !image &&
+                        !hasImage &&
                         !item.titleVi &&
                         !item.subtitleVi &&
                         !item.ctaVi
@@ -431,28 +481,31 @@ export default function StorefrontHomeClient({
                       }
 
                       return (
-                        <Link
-                          href={item.link || "/collections/all"}
+                        <div
                           className="editorial-mini-card"
                           key={item.id}
                         >
-                          {image ? (
-                            <div className="editorial-mini-thumb">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={image}
-                                alt={item.titleVi || item.subtitleVi || ""}
-                              />
-                            </div>
+                          {hasImage ? (
+                            <HeroSlider
+                              item={item}
+                              fallbackImage=""
+                              className="editorial-mini-thumb"
+                            />
                           ) : null}
 
                           {(item.titleVi || item.subtitleVi) ? (
-                            <div className="editorial-mini-content">
-                              {item.titleVi ? <h4>{item.titleVi}</h4> : null}
-                              {item.subtitleVi ? <span>{item.subtitleVi}</span> : null}
-                            </div>
+                            <Link
+                              href={item.link || "/collections/all"}
+                              className="editorial-mini-content cms-mini-caption"
+                              style={miniCaptionStyle(item)}
+                            >
+                              <div className="cms-mini-caption-text">
+                                {item.titleVi ? <h4 style={miniCaptionLineStyle(item,"titleVi")}>{miniCaptionText(item,"titleVi")}</h4> : null}
+                                {item.subtitleVi ? <span style={miniCaptionLineStyle(item,"subtitleVi")}>{miniCaptionText(item,"subtitleVi")}</span> : null}
+                              </div>
+                            </Link>
                           ) : null}
-                        </Link>
+                        </div>
                       );
                     })}
                   </div>
@@ -793,6 +846,19 @@ function FullBleedHero({
 }
 
 
+type SlidePlayback = "AUTO" | "MANUAL" | "OFF";
+type SlideItem = HomepageItem & { slidePlayback?: SlidePlayback };
+
+function slidePlaybackOf(item: HomepageItem | null | undefined): SlidePlayback {
+  const mode = (item as SlideItem | null | undefined)?.slidePlayback;
+  return mode === "MANUAL" || mode === "OFF" ? mode : "AUTO";
+}
+
+function slideDelayMs(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.max(1500, Math.min(60000, Math.round(n))) : 5000;
+}
+
 function HeroSlider({
   item,
   fallbackImage,
@@ -804,49 +870,84 @@ function HeroSlider({
 }) {
   const images =
     item?.images?.filter((image) => String(image?.url || "").trim()) || [];
-  const slides = images.length
+  const playback = slidePlaybackOf(item);
+  const allSlides = images.length
     ? images
     : fallbackImage
       ? [{ id: "fallback", url: fallbackImage, altVi: "The 1970 Hero" }]
       : [];
-
+  const slides = playback === "OFF" ? allSlides.slice(0, 1) : allSlides;
   const sliderEnabled = slides.length > 1;
+  const autoEnabled = sliderEnabled && playback === "AUTO";
+  const delay = slideDelayMs(item?.autoplayMs);
   const [index, setIndex] = useState(0);
+  const [manualRevision, setManualRevision] = useState(0);
+  const activeIndex = index < slides.length ? index : 0;
+  const slidesKey = slides.map(image => image.id + ":" + image.url).join("|");
 
   useEffect(() => {
     setIndex(0);
-  }, [item?.id, slides.length]);
+  }, [item?.id, slidesKey]);
 
   useEffect(() => {
-    if (!sliderEnabled) return;
-    const delay = Math.max(1500, Number(item?.autoplayMs || 5000));
-    const timer = window.setInterval(() => {
-      setIndex((current) => (current + 1) % slides.length);
+    if (!autoEnabled) return;
+    const timer = window.setTimeout(() => {
+      setIndex(current => (current + 1) % slides.length);
     }, delay);
-    return () => window.clearInterval(timer);
-  }, [sliderEnabled, slides.length, item?.autoplayMs]);
+    return () => window.clearTimeout(timer);
+  }, [autoEnabled, slides.length, delay, index, manualRevision, item?.id, slidesKey]);
+
+  function nextSlide() {
+    if (!sliderEnabled) return;
+    setIndex(current => (current + 1) % slides.length);
+    setManualRevision(current => current + 1);
+  }
 
   return (
-    <div className={`editorial-hero-image cms-media-slider ${className}`.trim()}>
+    <div
+      className={`cms-media-slider ${className} ${
+        sliderEnabled ? "is-clickable" : ""
+      }`.trim()}
+      onClick={nextSlide}
+      role={sliderEnabled ? "button" : undefined}
+      tabIndex={sliderEnabled ? 0 : undefined}
+      aria-label={
+        sliderEnabled
+          ? `Ảnh ${activeIndex + 1}/${slides.length}. Bấm để xem ảnh tiếp theo.`
+          : undefined
+      }
+      onKeyDown={(event) => {
+        if (!sliderEnabled || event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          nextSlide();
+        }
+      }}
+    >
       {slides.map((image, imageIndex) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={image.id || image.url}
           src={image.url}
           alt={image.altVi || item?.titleVi || ""}
-          className={imageIndex === index ? "is-active" : ""}
+          className={imageIndex === activeIndex ? "is-active" : ""}
         />
       ))}
 
       {sliderEnabled ? (
-        <div className="cms-slider-dots" aria-label="Hero slider">
+        <div className="cms-slider-dots" aria-label="Chọn ảnh">
           {slides.map((image, imageIndex) => (
             <button
               key={image.id || image.url}
               type="button"
-              className={imageIndex === index ? "is-active" : ""}
+              className={imageIndex === activeIndex ? "is-active" : ""}
               aria-label={`Ảnh ${imageIndex + 1}`}
-              onClick={() => setIndex(imageIndex)}
+              aria-current={imageIndex === activeIndex ? "true" : undefined}
+              onClick={(event) => {
+                event.stopPropagation();
+                setIndex(imageIndex);
+                setManualRevision(current => current + 1);
+              }}
             />
           ))}
         </div>

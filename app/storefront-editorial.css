@@ -416,7 +416,7 @@ a {
   gap: 22px;
 }
 
-/* ===== OLIVE ASH / HERITAGE NỔI HƠN ===== */
+/* ===== OLIVE ASH / HERITAGE Ná»”I HÆ N ===== */
 
 .editorial-mini-content h4 {
   font-size: 20px;
@@ -431,7 +431,7 @@ a {
   color: rgba(42, 41, 38, .62);
 }
 
-/* ===== 3 BLOCK DƯỚI ===== */
+/* ===== 3 BLOCK DÆ¯á»I ===== */
 
 .the1970-featured-row {
   background: #f5efe8;
@@ -811,7 +811,7 @@ a {
   );
 }
 
-/* spacing giữa các block */
+/* spacing giá»¯a cĂ¡c block */
 .the1970-story-block + .the1970-story-block {
   margin-top: 24px;
 }
@@ -843,7 +843,7 @@ a {
   transform: scale(1.04);
 }
 
-/* overlay nhẹ hơn */
+/* overlay nháº¹ hÆ¡n */
 .the1970-story-media.split .the1970-story-overlay {
   background: linear-gradient(
     to top,
@@ -853,7 +853,7 @@ a {
   );
 }
 
-/* text nhỏ lại cho hợp layout */
+/* text nhá» láº¡i cho há»£p layout */
 .the1970-story-media.split .the1970-story-content {
   left: 28px;
   bottom: 28px;
@@ -1286,7 +1286,7 @@ body.menu-open .the1970-editorial {
   transform: translateY(0);
 }
 
-/* ẩn quick view cũ nếu còn */
+/* áº©n quick view cÅ© náº¿u cĂ²n */
 .product-quick {
   display: none;
 }
@@ -1337,7 +1337,7 @@ body.menu-open .the1970-editorial {
   transform: translateY(0);
 }
 
-/* ẩn size selector cũ nếu còn */
+/* áº©n size selector cÅ© náº¿u cĂ²n */
 .product-sizes {
   display: none !important;
 }
@@ -1838,7 +1838,7 @@ body.menu-open .the1970-editorial {
 }
 
 .product-accordion details[open] summary::after {
-  content: "−";
+  content: "âˆ’";
 }
 
 .accordion-content {
@@ -2281,7 +2281,7 @@ body.menu-open .the1970-editorial {
   color: #1f1d1a;
 }
 
-/* Mega menu phải neo theo toàn bộ header, không neo theo từng menu item. */
+/* Mega menu pháº£i neo theo toĂ n bá»™ header, khĂ´ng neo theo tá»«ng menu item. */
 .the1970-mainnav .nav-item.has-dropdown {
   position: static !important;
 }
@@ -2370,7 +2370,7 @@ body.menu-open .the1970-editorial {
   letter-spacing: .08em;
 }
 
-/* Hero slider: giữ nguyên kích thước/layout hero cũ. */
+/* Hero slider: giá»¯ nguyĂªn kĂ­ch thÆ°á»›c/layout hero cÅ©. */
 .cms-media-slider {
   position: relative;
   overflow: hidden;
@@ -2568,7 +2568,7 @@ body.menu-open .the1970-editorial {
   transform: translateX(-50%);
 }
 
-/* Fix slideshow: tất cả ảnh phải chồng cùng một khung và crossfade thật. */
+/* Fix slideshow: táº¥t cáº£ áº£nh pháº£i chá»“ng cĂ¹ng má»™t khung vĂ  crossfade tháº­t. */
 .cms-media-slider {
   position: relative;
   overflow: hidden;
@@ -2691,12 +2691,12 @@ body.menu-open .the1970-editorial {
   filter: brightness(1.06);
 }
 
-/* Cho phép gap thật giữa 4 thẻ khi user chỉnh trong CMS. */
+/* Cho phĂ©p gap tháº­t giá»¯a 4 tháº» khi user chá»‰nh trong CMS. */
 .editorial-mini-grid {
   background: transparent;
 }
 
-/* Khi có border radius từ CMS, media và overlay phải cắt theo khung. */
+/* Khi cĂ³ border radius tá»« CMS, media vĂ  overlay pháº£i cáº¯t theo khung. */
 .editorial-hero.cms-styled-item,
 .editorial-intro.cms-styled-item,
 .editorial-mini-card.cms-styled-item,
@@ -2704,7 +2704,7 @@ body.menu-open .the1970-editorial {
   isolation: isolate;
 }
 
-/* CMS item media cần chiếm đủ thumb/intro */
+/* CMS item media cáº§n chiáº¿m Ä‘á»§ thumb/intro */
 .editorial-mini-thumb,
 .editorial-intro-bg {
   position: relative;
@@ -2720,12 +2720,12 @@ body.menu-open .the1970-editorial {
 }
 
 
-/* ===== FIX: ITEM STYLE MARGIN / PADDING / RADIUS PHẢI HOẠT ĐỘNG THẬT ===== */
+/* ===== FIX: ITEM STYLE MARGIN / PADDING / RADIUS PHáº¢I HOáº T Äá»˜NG THáº¬T ===== */
 
 /*
-  Trước đây card có height:100% trong grid cell và parent overflow:hidden.
-  Khi thêm margin riêng cho card, tổng kích thước vượt cell -> phần margin bị cắt,
-  nhìn như margin không hoạt động.
+  TrÆ°á»›c Ä‘Ă¢y card cĂ³ height:100% trong grid cell vĂ  parent overflow:hidden.
+  Khi thĂªm margin riĂªng cho card, tá»•ng kĂ­ch thÆ°á»›c vÆ°á»£t cell -> pháº§n margin bá»‹ cáº¯t,
+  nhĂ¬n nhÆ° margin khĂ´ng hoáº¡t Ä‘á»™ng.
 */
 .editorial-mini-grid {
   overflow: visible !important;
@@ -2744,7 +2744,7 @@ body.menu-open .the1970-editorial {
   box-sizing: border-box;
 }
 
-/* Cho margin riêng của item chiếm diện tích trong grid thay vì bị crop. */
+/* Cho margin riĂªng cá»§a item chiáº¿m diá»‡n tĂ­ch trong grid thay vĂ¬ bá»‹ crop. */
 .cms-styled-item {
   min-width: 0;
   min-height: 0;
@@ -2752,8 +2752,8 @@ body.menu-open .the1970-editorial {
 }
 
 /*
-  Nếu card có margin, thumb/content vẫn co vào trong khung card.
-  border-radius của item sẽ cắt đúng toàn card.
+  Náº¿u card cĂ³ margin, thumb/content váº«n co vĂ o trong khung card.
+  border-radius cá»§a item sáº½ cáº¯t Ä‘Ăºng toĂ n card.
 */
 .editorial-mini-card.cms-styled-item,
 .editorial-intro.cms-styled-item,
@@ -2761,29 +2761,29 @@ body.menu-open .the1970-editorial {
   overflow: hidden;
 }
 
-/* Parent bên phải cũng không được cắt margin của item con. */
+/* Parent bĂªn pháº£i cÅ©ng khĂ´ng Ä‘Æ°á»£c cáº¯t margin cá»§a item con. */
 .editorial-side {
   overflow: visible !important;
 }
 
 /*
-  CSS cũ có flex:1 cho thumb; giữ card co giãn nhưng không ép 100% chiều cao.
+  CSS cÅ© cĂ³ flex:1 cho thumb; giá»¯ card co giĂ£n nhÆ°ng khĂ´ng Ă©p 100% chiá»u cao.
 */
 .editorial-mini-thumb {
   min-height: 0;
 }
 
-/* Padding riêng của item cần được tính trong kích thước cuối. */
+/* Padding riĂªng cá»§a item cáº§n Ä‘Æ°á»£c tĂ­nh trong kĂ­ch thÆ°á»›c cuá»‘i. */
 .editorial-mini-card.cms-styled-item > .editorial-mini-thumb,
 .editorial-mini-card.cms-styled-item > .editorial-mini-content {
   max-width: 100%;
 }
 
 /*
-  Khi user đặt margin 5px bốn phía cho card con:
-  card sẽ lùi 5px khỏi mỗi cạnh của grid cell.
-  Nếu muốn khe giữa 2 card tổng cộng đúng 5px thì đặt mỗi card 2.5px
-  hoặc dùng gap của grid.
+  Khi user Ä‘áº·t margin 5px bá»‘n phĂ­a cho card con:
+  card sáº½ lĂ¹i 5px khá»i má»—i cáº¡nh cá»§a grid cell.
+  Náº¿u muá»‘n khe giá»¯a 2 card tá»•ng cá»™ng Ä‘Ăºng 5px thĂ¬ Ä‘áº·t má»—i card 2.5px
+  hoáº·c dĂ¹ng gap cá»§a grid.
 */
 
 
@@ -2804,7 +2804,7 @@ body.cms-preview-mode [data-cms-block-id]:hover {
 }
 
 body.cms-preview-mode [data-cms-item-id]:hover::after {
-  content: "Bấm để sửa";
+  content: "Báº¥m Ä‘á»ƒ sá»­a";
   position: absolute;
   z-index: 99999;
   top: 10px;
@@ -2840,3 +2840,142 @@ body.cms-preview-mode .cms-preview-selected {
   outline-offset: -3px;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);
 }
+
+
+/* ===== HERO_SPLIT: MULTI-IMAGE SLIDER CONTROLS ===== */
+/* Keep the existing CMS layout, image fit and card styles. */
+.cms-media-slider.is-clickable {
+  cursor: pointer;
+}
+
+.cms-media-slider > img {
+  pointer-events: none;
+}
+
+/* The gradient and text must not intercept image clicks. CTA links still work. */
+.editorial-hero-overlay,
+.editorial-intro-overlay,
+.cms-fullbleed-overlay,
+.editorial-hero-content,
+.editorial-intro-inner,
+.cms-fullbleed-content {
+  pointer-events: none;
+}
+
+.editorial-hero-content a,
+.editorial-intro-inner a,
+.cms-fullbleed-content a {
+  pointer-events: auto;
+}
+
+/* Keep the image area within its grid/flex cell, above the card caption. */
+.editorial-mini-card > .editorial-mini-thumb.cms-media-slider {
+  flex: 1 1 0%;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+.editorial-mini-card > .editorial-mini-content {
+  flex: 0 0 auto;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* One dot per image, generated by HeroSlider. Larger hit area than visible dot. */
+.cms-media-slider > .cms-slider-dots,
+.cms-fullbleed-hero .cms-media-slider > .cms-slider-dots {
+  left: 50%;
+  right: auto;
+  bottom: 8px;
+  z-index: 8;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  transform: translateX(-50%);
+}
+
+.cms-media-slider > .cms-slider-dots > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cms-media-slider > .cms-slider-dots > button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.58);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.3);
+  transition: transform .18s ease, background .18s ease;
+}
+
+.cms-media-slider > .cms-slider-dots > button.is-active {
+  background: transparent;
+}
+
+.cms-media-slider > .cms-slider-dots > button.is-active::before,
+.cms-media-slider > .cms-slider-dots > button:hover::before {
+  background: #fff;
+  transform: scale(1.25);
+}
+
+.cms-media-slider > .cms-slider-dots > button:focus-visible,
+.cms-media-slider.is-clickable:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* Auto-height mobile grid: absolutely positioned images cannot size the thumb. */
+@media (max-width: 991px) {
+  .editorial-mini-card > .editorial-mini-thumb.cms-media-slider {
+    flex: 0 0 auto;
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cms-media-slider > img,
+  .cms-media-slider > .cms-slider-dots > button::before {
+    transition: none !important;
+  }
+}
+
+/* ===== HERO_SPLIT: fixed caption height, independent of line count ===== */
+.editorial-mini-card > .editorial-mini-content.cms-mini-caption {
+  box-sizing: border-box;
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 12px 18px;
+}
+.cms-mini-caption > .cms-mini-caption-text {
+  flex: 0 0 auto;
+  min-width: 0;
+  width: 100%;
+  margin-block: auto;
+  overflow-wrap: anywhere;
+}
+.cms-mini-caption-text > span { display: block; }
+.cms-mini-caption-text > :last-child { margin-bottom: 0; }
