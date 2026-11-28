@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+// Load the full PDP stylesheet wherever this component is mounted.
+import "../app/products/[slug]/product-detail.css";
+import { useEffect, useMemo, useState, useRef, type CSSProperties } from "react";
+import { DEFAULT_DETAIL_OPTIONS, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-layout";
 
 type Variant = {
   id: string;
@@ -86,10 +89,16 @@ function stripHtml(value: string) {
 
 export default function ProductDetailClient({
   product,
-  related,
+  related = [],
+  options = DEFAULT_DETAIL_OPTIONS,
+  detail = {},
+  mix = [],
 }: {
   product: Product;
-  related: Product[];
+  related?: Product[];
+  options?: ProductDetailOptions;
+  detail?: ProductDetailContent;
+  mix?: Product[];
 }) {
   const colors = useMemo(
     () => unique(product.variants.map((v) => v.color)),
@@ -106,11 +115,18 @@ export default function ProductDetailClient({
   const [selectedColor, setSelectedColor] = useState(firstAvailableColor);
   const [selectedSize, setSelectedSize] = useState("");
   const [qty, setQty] = useState(1);
-  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [drawer, setDrawer] = useState<"size" | "material" | "specifications" | "shipping" | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [message, setMessage] = useState("");
-  const [openAccordion, setOpenAccordion] = useState<string | null>("fit");
+  const editorial = options.layout !== "CLASSIC";
+  const images = product.images?.length ? product.images : product.imageUrl ? [{url:product.imageUrl,alt:product.name}] : [];
+  const layoutStyle = {
+    "--pdp-width": `${options.maxWidth}px`, "--pdp-hero": `${options.heroWidth}%`, "--pdp-gap": `${options.gap}px`,
+    "--pdp-cols": options.imageColumns, "--pdp-ratio": options.imageRatio === "SQUARE" ? "1 / 1" : options.imageRatio === "PORTRAIT" ? "4 / 5" : "auto",
+    "--pdp-title": `${options.titleSize}px`, "--pdp-font": options.font === "SERIF" ? "Georgia, serif" : "Arial, Helvetica, sans-serif",
+    "--pdp-related-cols": options.relatedColumns, "--pdp-related-tablet": Math.min(4,options.relatedColumns), "--pdp-mobile-cols": Math.min(2,options.imageColumns),
+  } as CSSProperties;
 
   const colorVariants = useMemo(() => {
     return selectedColor
@@ -144,21 +160,20 @@ export default function ProductDetailClient({
     );
 
   const currentImage =
-    product.images[0]?.url || product.imageUrl || "";
+    product.imageUrl || images[0]?.url || "";
 
   const descriptionText =
-    stripHtml(product.shortDescription || product.description || "") ||
-    "Thiết kế theo tinh thần vintage American, hoàn thiện gọn gàng và dễ mặc hằng ngày.";
+    stripHtml(product.shortDescription || product.description || "");
 
   useEffect(() => {
-    if (!sizeGuideOpen && !cartOpen) return;
+    if (!drawer && !cartOpen) return;
 
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setSizeGuideOpen(false);
+        setDrawer(null);
         setCartOpen(false);
       }
     };
@@ -169,7 +184,7 @@ export default function ProductDetailClient({
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", key);
     };
-  }, [sizeGuideOpen, cartOpen]);
+  }, [drawer, cartOpen]);
 
   function isSizeAvailable(size: string) {
     return colorVariants.some((v) => v.size === size && v.stock > 0);
@@ -243,9 +258,16 @@ export default function ProductDetailClient({
 
   return (
     <>
-      <main className="ts-pdp">
+      <main className={`ts-pdp ${editorial ? "pdp-editorial" : "pdp-classic"}`} style={layoutStyle}>
         <div className="ts-pdp-shell">
-          <ProductGallery key={product.id || product.slug} product={product} />
+          <section className={`ts-pdp-gallery${images.length <= 1 ? " pdp-single-image" : ""}`} aria-label="Ảnh sản phẩm">
+            {(editorial ? images.slice(0,1) : images).map((image,index)=>(
+              <figure className={`ts-pdp-image ts-pdp-image-${(index % 4)+1}${editorial && options.imageRatio === "NATURAL" ? " pdp-hero-natural" : ""}`} key={`${image.url}-${index}`}>
+                <DetailImage image={image} name={product.name} index={index} priority={index===0} hero={editorial}/>
+              </figure>
+            ))}
+            {!images.length?<div className="ts-pdp-image-empty">Chưa có ảnh website</div>:null}
+          </section>
 
           <aside className="ts-pdp-info">
             <div className="ts-pdp-sticky">
@@ -256,11 +278,6 @@ export default function ProductDetailClient({
                   {product.category || "Sản phẩm"}
                 </Link>
               </nav>
-
-              <div className="ts-pdp-rating">
-                <span className="ts-pdp-stars">★★★★★</span>
-                <span>THE 1970</span>
-              </div>
 
               <div className="ts-pdp-title-row">
                 <div>
@@ -280,7 +297,7 @@ export default function ProductDetailClient({
                 </div>
               </div>
 
-              <p className="ts-pdp-desc">{descriptionText}</p>
+              {descriptionText ? <p className="ts-pdp-desc">{descriptionText}</p> : null}
 
               {colors.length ? (
                 <section className="ts-pdp-option">
@@ -330,9 +347,9 @@ export default function ProductDetailClient({
                     <button
                       type="button"
                       className="ts-pdp-guide-link"
-                      onClick={() => setSizeGuideOpen(true)}
+                      onClick={() => setDrawer("size")}
                     >
-                      Size &amp; Fit Guide
+                      Hướng dẫn chọn size
                     </button>
                   </div>
 
@@ -410,80 +427,12 @@ export default function ProductDetailClient({
                 </div>
               </div>
 
-              <div className="ts-pdp-accordions">
-                <Accordion
-                  title="Fit"
-                  open={openAccordion === "fit"}
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "fit" ? null : "fit",
-                    )
-                  }
-                >
-                  Phom được lấy trực tiếp từ sản phẩm master. Chọn size đang
-                  mặc thông thường nếu muốn cảm giác gọn; nếu thích thoải mái
-                  hơn có thể tăng một size tùy từng mẫu.
-                </Accordion>
-
-                <Accordion
-                  title="Material"
-                  open={openAccordion === "material"}
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "material" ? null : "material",
-                    )
-                  }
-                >
-                  {product.description ||
-                    product.shortDescription ||
-                    "Thông tin chất liệu đang được cập nhật."}
-                </Accordion>
-
-                <Accordion
-                  title="Specifications"
-                  open={openAccordion === "specifications"}
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "specifications"
-                        ? null
-                        : "specifications",
-                    )
-                  }
-                >
-                  <dl className="ts-pdp-spec-list">
-                    {selectedVariant?.sku ? (
-                      <>
-                        <dt>SKU</dt>
-                        <dd>{selectedVariant.sku}</dd>
-                      </>
-                    ) : null}
-                    {product.category ? (
-                      <>
-                        <dt>Danh mục</dt>
-                        <dd>{product.category}</dd>
-                      </>
-                    ) : null}
-                    {selectedColor ? (
-                      <>
-                        <dt>Màu</dt>
-                        <dd>{selectedColor}</dd>
-                      </>
-                    ) : null}
-                  </dl>
-                </Accordion>
-
-                <Accordion
-                  title="Shipping & Returns"
-                  open={openAccordion === "shipping"}
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "shipping" ? null : "shipping",
-                    )
-                  }
-                >
-                  Giao hàng toàn quốc. Điều kiện đổi hàng áp dụng theo chính
-                  sách hiện hành của The 1970.
-                </Accordion>
+              {mix.length ? <section className="pdp-complete-look"><h3>Hoàn thiện phong cách của bạn</h3><div className="pdp-mix-strip">{mix.map(item=><Link href={`/products/${item.slug}`} key={item.id} title={item.name}>{item.imageUrl?<img loading="lazy" decoding="async" src={optimizedImage(item.imageUrl,240)} alt={item.name}/>:null}<span>{item.name}</span></Link>)}</div></section>:null}
+              <div className="pdp-drawer-links">
+                <button type="button" onClick={()=>setDrawer("size")}>Kích thước sản phẩm <span>+</span></button>
+                <button type="button" onClick={()=>setDrawer("material")}>Chất liệu, cách chăm sóc &amp; nguồn gốc <span>+</span></button>
+                <button type="button" onClick={()=>setDrawer("specifications")}>Thông số sản phẩm <span>+</span></button>
+                <button type="button" onClick={()=>setDrawer("shipping")}>Giao hàng, đổi và trả hàng <span>+</span></button>
               </div>
 
               <button
@@ -497,7 +446,8 @@ export default function ProductDetailClient({
           </aside>
         </div>
 
-        {product.description ? (
+        {editorial && images.length>1 ? <section className={`pdp-editorial-images ${options.imageRatio==="NATURAL"?"pdp-natural":""}`} aria-label="Ảnh chi tiết sản phẩm">{images.slice(1).map((image,index)=><figure key={`${image.url}-${index}`}><DetailImage image={image} name={product.name} index={index+1}/></figure>)}</section>:null}
+        {!editorial && product.description ? (
           <section className="ts-pdp-story">
             <div className="ts-pdp-story-label">THE 1970 / PRODUCT NOTES</div>
             <div className="ts-pdp-story-grid">
@@ -509,10 +459,10 @@ export default function ProductDetailClient({
           </section>
         ) : null}
 
-        {related.length ? (
+        {options.relatedEnabled && related.length ? (
           <section className="ts-pdp-related">
             <div className="ts-pdp-related-head">
-              <h2>Có thể bạn cũng thích</h2>
+              <h2>Có thể bạn quan tâm</h2>
               <Link href="/collections/all">Xem tất cả</Link>
             </div>
 
@@ -535,7 +485,7 @@ export default function ProductDetailClient({
                     <div className="ts-pdp-related-image">
                       {item.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <GalleryImage url={item.imageUrl} alt={item.name} kind="related" />
+                        <img src={optimizedImage(item.imageUrl,480)} srcSet={imageSrcSet(item.imageUrl,[240,480,640])} sizes="(max-width: 640px) 46vw, (max-width: 1000px) 30vw, 20vw" loading="lazy" decoding="async" alt={item.name} />
                       ) : null}
                       {!available ? (
                         <span className="ts-pdp-related-badge">
@@ -559,11 +509,7 @@ export default function ProductDetailClient({
         ) : null}
       </main>
 
-      <SizeGuideDrawer
-        open={sizeGuideOpen}
-        sizes={sizes}
-        onClose={() => setSizeGuideOpen(false)}
-      />
+      <DetailDrawer kind={drawer} onClose={()=>setDrawer(null)} product={product} detail={detail} sizes={sizes} selectedColor={selectedColor} sku={selectedVariant?.sku || ""} width={options.drawerWidth}/>
 
       <div className={`ts-cart ${cartOpen ? "is-open" : ""}`}>
         <button
@@ -624,7 +570,7 @@ export default function ProductDetailClient({
               <span>Tạm tính</span>
               <strong>{money(cartTotal)}</strong>
             </div>
-            <button type="button">THANH TOÁN</button>
+            <Link className="pdp-checkout-link" href="/cart">THANH TOÁN</Link>
           </footer>
         </aside>
       </div>
@@ -632,272 +578,47 @@ export default function ProductDetailClient({
   );
 }
 
-function Accordion({
-  title,
-  open,
-  onClick,
-  children,
-}: {
-  title: string;
-  open: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={`ts-pdp-accordion ${open ? "is-open" : ""}`}>
-      <button type="button" onClick={onClick}>
-        <span>{title}</span>
-        <i>{open ? "−" : "+"}</i>
-      </button>
-      {open ? <div className="ts-pdp-accordion-body">{children}</div> : null}
-    </section>
-  );
-}
 
-function SizeGuideDrawer({
-  open,
-  sizes,
-  onClose,
-}: {
-  open: boolean;
-  sizes: string[];
-  onClose: () => void;
-}) {
-  return (
-    <div className={`ts-guide ${open ? "is-open" : ""}`}>
-      <button
-        type="button"
-        className="ts-guide-backdrop"
-        aria-label="Đóng size guide"
-        onClick={onClose}
-      />
-      <aside className="ts-guide-panel">
-        <header className="ts-guide-head">
-          <h2>Size Guide</h2>
-          <button type="button" onClick={onClose}>
-            ×
-          </button>
-        </header>
-
-        <div className="ts-guide-tabs">
-          <button className="is-active" type="button">
-            GARMENT SIZE
-          </button>
-          <button type="button">BODY SIZE</button>
-          <button type="button">FIT FINDER</button>
-        </div>
-
-        <div className="ts-guide-content">
-          <h3>Garment Size Chart</h3>
-          <p className="ts-guide-intro">
-            Bảng dưới hiển thị các size hiện có của sản phẩm. Số đo chi tiết
-            sẽ được bổ sung từ dữ liệu sản phẩm sau; nếu cần, liên hệ The 1970
-            để được tư vấn chính xác trước khi đặt.
-          </p>
-
-          <div className="ts-guide-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>SIZE</th>
-                  <th>TRẠNG THÁI</th>
-                  <th>GỢI Ý</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(sizes.length ? sizes : ["S", "M", "L", "XL"]).map((size) => (
-                  <tr key={size}>
-                    <td>{size}</td>
-                    <td>Có trong hệ thống</td>
-                    <td>Chọn theo size thường mặc</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <section className="ts-guide-how">
-            <h3>How to Measure</h3>
-
-            <div className="ts-guide-measure-grid">
-              <Measure
-                number="1"
-                title="CHEST"
-                body="Trải áo phẳng, đo ngang phần ngực ở vị trí rộng nhất và nhân đôi nếu đối chiếu chu vi."
-              />
-              <Measure
-                number="2"
-                title="SHOULDER"
-                body="Đo thẳng từ đường may vai bên này sang đường may vai bên kia."
-              />
-              <Measure
-                number="3"
-                title="SLEEVE"
-                body="Đo từ điểm đầu vai tới cuối tay áo."
-              />
-              <Measure
-                number="4"
-                title="LENGTH"
-                body="Đo từ điểm cao nhất của vai xuống hết gấu áo."
-              />
-            </div>
-
-            <div className="ts-guide-shirt-diagram">
-              <svg viewBox="0 0 240 300" aria-hidden="true">
-                <path
-                  d="M78 38 102 20h36l24 18 42 24-22 50-22-16v172H80V96l-22 16-22-50 42-24Z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-                <path d="M102 20c2 22 34 22 36 0M120 42v226" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                <circle cx="120" cy="76" r="2" />
-                <circle cx="120" cy="103" r="2" />
-                <circle cx="120" cy="130" r="2" />
-                <circle cx="120" cy="157" r="2" />
-                <circle cx="120" cy="184" r="2" />
-                <path d="M80 72h80M86 124h68M76 250h88" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
-              </svg>
-            </div>
-          </section>
-        </div>
-      </aside>
-    </div>
-  );
-}
-
-function Measure({
-  number,
-  title,
-  body,
-}: {
-  number: string;
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="ts-guide-measure">
-      <span>{number}</span>
-      <div>
-        <strong>{title}</strong>
-        <p>{body}</p>
-      </div>
-    </div>
-  );
-}
-
-
-/** Only transform standard, versioned public Cloudinary asset URLs.
- * Leave signed, transformed, or other CDN URLs as-is. */
-function galleryUrl(original: string, width: number, quality: number) {
+// Apply delivery transformations only to versioned, unsigned Cloudinary image URLs.
+function optimizedImage(url: string, width: number) {
   try {
-    const u = new URL(original);
-    if (u.hostname !== "res.cloudinary.com" || u.search || u.hash) return original;
-    const match = u.pathname.match(/^\/([^/]+)\/image\/upload\/(v[0-9]+\/.+)$/);
-    if (!match) return original;
-    u.pathname = `/${match[1]}/image/upload/c_limit,w_${width},q_${quality},f_auto/${match[2]}`;
+    const u = new URL(url);
+    if (u.hostname !== "res.cloudinary.com" || u.protocol !== "https:" || !/\/image\/upload\/v\d+\//.test(u.pathname) || u.searchParams.has("__cld_token__") || u.searchParams.has("signature")) return url;
+    u.pathname = u.pathname.replace(/\/image\/upload\/(v\d+\/)/, `/image/upload/c_limit,w_${width},f_auto,q_auto:good/$1`);
     return u.toString();
-  } catch {
-    return original;
-  }
+  } catch { return url; }
+}
+function imageSrcSet(url: string, widths: number[]) {
+  return optimizedImage(url,widths[0])===url ? undefined : widths.map(width=>`${optimizedImage(url,width)} ${width}w`).join(", ");
+}
+function DetailImage({image,name,index,priority=false,hero=false}:{image:{url:string;alt:string};name:string;index:number;priority?:boolean;hero?:boolean}) {
+  const [failed,setFailed]=useState(false);
+  return <img src={failed?image.url:optimizedImage(image.url,hero?1200:800)} srcSet={failed?undefined:imageSrcSet(image.url,[480,640,800,1200,1600])} sizes={hero?"(max-width: 900px) 100vw, 65vw":"(max-width: 640px) 90vw, (max-width: 900px) 65vw, 55vw"} alt={image.alt||`${name} – ${index+1}`} loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" onError={()=>setFailed(true)}/>;
 }
 
-type GalleryKind = "main" | "thumb" | "zoom" | "related";
-function GalleryImage({ url, alt, kind }: { url: string; alt: string; kind: GalleryKind }) {
-  const [failed, setFailed] = useState(false);
-  const widths = kind === "main" ? [480, 800, 1200, 1600] : kind === "related" ? [320, 480, 640] : [];
-  const width = kind === "thumb" ? 160 : kind === "zoom" ? 2000 : kind === "related" ? 480 : 800;
-  const q = kind === "zoom" ? 85 : kind === "main" ? 80 : 75;
-  const src = galleryUrl(url, width, q);
-  const responsive = !failed && widths.length > 0 && src !== url;
-  const sizes = kind === "main" ? "(max-width: 900px) 100vw, 60vw" : "(max-width: 900px) 50vw, 25vw";
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={failed ? url : src}
-      srcSet={responsive ? widths.map(w => `${galleryUrl(url, w, q)} ${w}w`).join(", ") : undefined}
-      sizes={responsive ? sizes : undefined}
-      alt={alt}
-      loading={kind === "main" || kind === "zoom" ? "eager" : "lazy"}
-      fetchPriority={kind === "main" ? "high" : kind === "thumb" || kind === "related" ? "low" : "auto"}
-      decoding="async"
-      draggable={false}
-      onError={() => { if (!failed && src !== url) setFailed(true); }}
-    />
-  );
-}
-
-function ProductGallery({ product }: { product: Product }) {
-  const images = product.images?.length ? product.images : product.imageUrl ? [{url: product.imageUrl, alt: product.name}] : [];
-  const [active, setActive] = useState(0);
-  const [zoom, setZoom] = useState(false);
+function DetailDrawer({kind,onClose,product,detail,sizes,selectedColor,sku,width}: {
+  kind: "size"|"material"|"specifications"|"shipping"|null;
+  onClose:()=>void; product:Product; detail:ProductDetailContent; sizes:string[]; selectedColor:string; sku:string; width:number;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const thumbnails = useRef<HTMLDivElement>(null);
-  const touch = useRef<{x: number; y: number} | null>(null);
-  const count = images.length;
-  const index = Math.min(active, Math.max(0, count - 1));
-  const current = images[index];
-  const go = (delta: number) => setActive(i => count ? (i + delta + count) % count : 0);
-
-  // Keep the selected thumbnail visible without scrolling the entire page.
-  useEffect(() => {
-    const list = thumbnails.current;
-    const item = list?.children[index] as HTMLElement | undefined;
-    if (!list || !item) return;
-    const a = list.getBoundingClientRect(), b = item.getBoundingClientRect();
-    if (b.top < a.top) list.scrollTop -= a.top - b.top;
-    if (b.bottom > a.bottom) list.scrollTop += b.bottom - a.bottom;
-    if (b.left < a.left) list.scrollLeft -= a.left - b.left;
-    if (b.right > a.right) list.scrollLeft += b.right - a.right;
-  }, [index]);
-
-  function openZoom() {
-    const el = dialog.current;
-    if (!el || el.open) return;
-    setZoom(true);
-    el.showModal();
-  }
-
-  if (!current) return <section className="ts-pdp-gallery"><div className="ts-pdp-image-empty">Chưa có ảnh website</div></section>;
-  const alt = current.alt || `${product.name} – ảnh ${index + 1}`;
-  return (
-    <section className={`ts-pdp-gallery ts-gallery-new${count === 1 ? " ts-gallery-single" : ""}`} aria-label="Ảnh sản phẩm"
-      onKeyDown={e => {
-        if (count < 2) return;
-        if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); go(e.key === "ArrowRight" ? 1 : -1); }
-      }}>
-      <div className="ts-gallery-stage" onTouchStart={e => {
-        const t = e.touches[0]; touch.current = t ? {x:t.clientX,y:t.clientY} : null;
-      }} onTouchCancel={() => { touch.current = null; }} onTouchEnd={e => {
-        const start = touch.current, end = e.changedTouches[0]; touch.current = null;
-        if (!start || !end || count < 2) return;
-        const dx = end.clientX - start.x, dy = end.clientY - start.y;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1);
-      }}>
-        <GalleryImage key={current.url} url={current.url} alt={alt} kind="main" />
-        {count > 1 && <>
-          <button className="ts-gallery-arrow ts-gallery-prev" type="button" aria-label="Ảnh trước" onClick={() => go(-1)}>‹</button>
-          <button className="ts-gallery-arrow ts-gallery-next" type="button" aria-label="Ảnh tiếp theo" onClick={() => go(1)}>›</button>
-        </>}
-        <button className="ts-gallery-expand" type="button" onClick={openZoom} aria-label="Phóng to ảnh">＋</button>
-        {count > 1 && <span className="ts-gallery-count" aria-live="polite">{index + 1} / {count}</span>}
+  const [unit,setUnit]=useState<"CM"|"IN">("CM");
+  useEffect(()=>{
+    const element=dialog.current;
+    if (!element) return;
+    if(kind && !element.open) element.showModal();
+    if(!kind && element.open) element.close();
+  },[kind]);
+  const table=parseMeasurements(detail.measurements||"");
+  const convert=(cell:string)=>unit==="IN"&&/^\d+(?:[.,]\d+)?$/.test(cell)?(Number(cell.replace(",","."))/2.54).toFixed(1):cell;
+  const title=kind==="size"?"Kích thước sản phẩm":kind==="material"?"Chất liệu, cách chăm sóc & nguồn gốc":kind==="specifications"?"Thông số sản phẩm":"Giao hàng, đổi và trả hàng";
+  return <dialog ref={dialog} className="pdp-detail-dialog" style={{"--drawer-width":`${width}px`} as CSSProperties} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}} aria-labelledby="pdp-drawer-title">
+    <div className="pdp-drawer-inner"><header><h2 id="pdp-drawer-title">{title}</h2><button type="button" onClick={onClose} aria-label="Đóng">×</button></header>
+      <div className="pdp-drawer-body">
+        {kind==="size"?<><p>Kích thước được đo khi sản phẩm trải phẳng. Có thể có sai số nhỏ trong quá trình sản xuất.</p>{product.imageUrl?<img className="pdp-size-image" src={optimizedImage(product.imageUrl,480)} alt={product.name}/>:null}{detail.fit?<p className="pdp-multiline">{detail.fit}</p>:null}{table?<><div className="pdp-unit"><button type="button" aria-pressed={unit==="CM"} onClick={()=>setUnit("CM")}>CM</button><button type="button" aria-pressed={unit==="IN"} onClick={()=>setUnit("IN")}>IN</button></div><div className="pdp-measure-scroll"><table><thead><tr>{table.headers.map((cell,i)=><th key={i}>{cell}</th>)}</tr></thead><tbody>{table.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=>j===0?<th scope="row" key={j}>{cell}</th>:<td key={j}>{convert(cell)}</td>)}</tr>)}</tbody></table></div></>:<p>Chưa cập nhật bảng số đo chi tiết.{sizes.length?` Size hiện có: ${sizes.join(", ")}.`:""}</p>}</>:null}
+        {kind==="material"?<>{detail.material?<section><h3>Chất liệu</h3><p className="pdp-multiline">{detail.material}</p></section>:null}{detail.care?<section><h3>Chăm sóc</h3><p className="pdp-multiline">{detail.care}</p></section>:null}{detail.origin?<section><h3>Nguồn gốc</h3><p className="pdp-multiline">{detail.origin}</p></section>:null}{!detail.material&&!detail.care&&!detail.origin?<p>Thông tin chất liệu và chăm sóc đang được cập nhật.</p>:null}</>:null}
+        {kind==="specifications"?<><dl className="ts-pdp-spec-list">{sku?<><dt>SKU</dt><dd>{sku}</dd></>:null}{product.category?<><dt>Danh mục</dt><dd>{product.category}</dd></>:null}{selectedColor?<><dt>Màu</dt><dd>{selectedColor}</dd></>:null}{sizes.length?<><dt>Size</dt><dd>{sizes.join(", ")}</dd></>:null}</dl>{product.description?<p className="pdp-multiline">{stripHtml(product.description)}</p>:null}</>:null}
+        {kind==="shipping"?<p>Vui lòng liên hệ The 1970 để được tư vấn về giao hàng và chính sách đổi trả hiện hành.</p>:null}
       </div>
-      {count > 1 && <div className="ts-gallery-thumbs" ref={thumbnails} aria-label="Chọn ảnh sản phẩm">
-        {images.map((image, i) => <button key={image.url} type="button" aria-label={`Xem ảnh ${i + 1}`} aria-pressed={i === index} onClick={() => setActive(i)}>
-          <GalleryImage url={image.url} alt="" kind="thumb" />
-        </button>)}
-      </div>}
-      <dialog ref={dialog} className="ts-gallery-dialog" aria-label="Ảnh sản phẩm phóng to" onClose={() => setZoom(false)} onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
-        {zoom && <div className="ts-gallery-dialog-inner">
-          <GalleryImage key={current.url} url={current.url} alt={alt} kind="zoom" />
-          <button type="button" className="ts-gallery-close" aria-label="Đóng ảnh phóng to" onClick={() => dialog.current?.close()}>×</button>
-          {count > 1 && <>
-            <button type="button" className="ts-gallery-arrow ts-gallery-prev" aria-label="Ảnh trước" onClick={() => go(-1)}>‹</button>
-            <button type="button" className="ts-gallery-arrow ts-gallery-next" aria-label="Ảnh tiếp theo" onClick={() => go(1)}>›</button>
-            <span className="ts-gallery-count">{index + 1} / {count}</span>
-          </>}
-        </div>}
-      </dialog>
-    </section>
-  );
+    </div>
+  </dialog>;
 }

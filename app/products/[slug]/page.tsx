@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import ProductDetailClient from "@/components/ProductDetailClient";
-import "./product-detail.css";
+import { normalizeDetailConfig } from "@/lib/product-detail-layout";
 
 type AnyRecord = Record<string, any>;
 
@@ -18,7 +18,7 @@ function num(value: unknown) {
 }
 
 function normalizeProduct(raw: AnyRecord) {
-  const images = Array.isArray(raw?.images)
+  const images: Array<{url:string;alt:string}> = Array.isArray(raw?.images)
     ? raw.images
         .map((x: AnyRecord) => ({
           url: String(x?.url || ""),
@@ -27,7 +27,12 @@ function normalizeProduct(raw: AnyRecord) {
         .filter((x: { url: string }) => x.url)
     : [];
 
-  const imageUrl = String(raw?.imageUrl || images[0]?.url || "");
+  const explicitCover = String(raw?.coverImageUrl || "");
+  const apiCover = String(raw?.imageUrl || "");
+  const imageUrl = explicitCover || (images.some(image=>image.url===apiCover) ? apiCover : images[0]?.url || apiCover);
+  // Preserve all website images and promote the designated cover to the front.
+  const cover = images.find((image: {url:string}) => image.url === imageUrl);
+  const orderedImages = [...(imageUrl ? [cover || {url:imageUrl,alt:String(raw?.name || "")}] : []), ...images.filter((image: {url:string}) => image.url !== imageUrl)].filter((image,index,all)=>all.findIndex(candidate=>candidate.url===image.url)===index);
 
   return {
     id: String(raw?.id || ""),
@@ -41,12 +46,9 @@ function normalizeProduct(raw: AnyRecord) {
     ),
     description: String(raw?.description || raw?.descriptionVi || ""),
     imageUrl,
-    images: images.length
-      ? images
-      : imageUrl
-        ? [{ url: imageUrl, alt: raw?.name || "" }]
-        : [],
+    images: orderedImages,
     category: String(raw?.category || ""),
+    websiteCategorySlugs: Array.isArray(raw?.websiteCategorySlugs) ? raw.websiteCategorySlugs.map((value: unknown)=>String(value).trim()).filter(Boolean) as string[] : [],
     featured: raw?.featured === true,
     variants: Array.isArray(raw?.variants)
       ? raw.variants.map((v: AnyRecord) => ({
@@ -82,14 +84,28 @@ export default async function ProductDetailPage({
 }) {
   const { slug } = await params;
 
-  const [rawProduct, rawProducts] = await Promise.all([
+  const [rawProduct, rawProducts, rawHomepage] = await Promise.all([
     request(`/storefront/products/${encodeURIComponent(slug)}`),
     request("/storefront/products"),
+    request("/storefront/homepage?market=VN"),
   ]);
 
   if (!rawProduct) notFound();
 
-  const product = normalizeProduct(rawProduct);
+  const listRow = Array.isArray(rawProducts) ? rawProducts.find(row=>String(row?.slug||"").toLowerCase()===String(slug).toLowerCase()) : undefined;
+  // Older detail endpoints may return only the cover; use the same published product's full gallery when available.
+  const validImages = (value: unknown): AnyRecord[] => Array.isArray(value)
+    ? value.flatMap(image => typeof image === "string" ? (image.trim() ? [{url:image.trim()}] : []) : image?.url ? [image] : []) : [];
+  const detailImages = validImages(rawProduct.images);
+  const listImages = validImages(listRow?.images);
+  const primary = detailImages.length >= listImages.length ? detailImages : listImages;
+  const secondary = primary === detailImages ? listImages : detailImages;
+  const combined = [...primary, ...secondary].filter((image,index,array)=>array.findIndex(other=>other.url===image.url)===index);
+  const product = normalizeProduct({...rawProduct, images: combined});
+  // Both root-slug and nested URLs read the same published CMS settings.
+  const config = normalizeDetailConfig(rawHomepage?.productDetailConfig ?? rawHomepage?.publishedConfig?.productDetailConfig);
+  const detail = Object.prototype.hasOwnProperty.call(config.products, product.slug) ? config.products[product.slug] : {};
+  const options = {...config.options, layout: detail.layout || config.options.layout};
 
   const allOtherProducts = Array.isArray(rawProducts)
     ? rawProducts
@@ -97,25 +113,11 @@ export default async function ProductDetailPage({
         .filter((item) => item.id !== product.id && item.slug)
     : [];
 
-  const related = [
-    ...allOtherProducts.filter(
-      (item) =>
-        (product.category && item.category === product.category) ||
-        item.featured,
-    ),
-    ...allOtherProducts.filter(
-      (item) =>
-        !(
-          (product.category && item.category === product.category) ||
-          item.featured
-        ),
-    ),
-  ]
-    .filter(
-      (item, index, array) =>
-        array.findIndex((candidate) => candidate.id === item.id) === index,
-    )
-    .slice(0, 4);
-
-  return <ProductDetailClient product={product} related={related} />;
+  const hasStock = (item: ReturnType<typeof normalizeProduct>) => item.variants.some((v: {stock:number}) => v.stock > 0);
+  const categoryMatch = (item: ReturnType<typeof normalizeProduct>) => product.websiteCategorySlugs.length ? item.websiteCategorySlugs.some(slug=>product.websiteCategorySlugs.includes(slug)) : Boolean(product.category && product.category === item.category);
+  const score = (item: ReturnType<typeof normalizeProduct>) => (hasStock(item)?8:0)+(categoryMatch(item)?4:0)+(item.featured?1:0);
+  const related = options.relatedEnabled ? [...allOtherProducts].sort((a,b)=>score(b)-score(a)).filter((item,index,array)=>array.findIndex(candidate=>candidate.id===item.id)===index).slice(0,options.relatedLimit) : [];
+  const mixSlugs = [...new Set((detail.mixSlugs || "").split(/[,\n]/).map(slug=>slug.trim()).filter(Boolean))];
+  const mix = mixSlugs.flatMap(slug=>allOtherProducts.filter(item=>item.slug===slug)).slice(0,12);
+  return <ProductDetailClient key={product.id} product={product} related={related} options={options} detail={detail} mix={mix} />;
 }
