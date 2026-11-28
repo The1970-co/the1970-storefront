@@ -60,7 +60,7 @@ function miniCaptionLineStyle(item: HomepageItem, key: "titleVi" | "subtitleVi")
   const n=Number(size);
   return {
     fontFamily:source?`"${source}", ${font}`:font,
-    ...(size!=null&&size!==""&&Number.isFinite(n)?{fontSize: title?Math.max(12,Math.min(120,n)):Math.max(8,Math.min(40,n))}:{}),
+    ...(size!=null&&size!==""&&Number.isFinite(n)?{fontSize: `min(${title?Math.max(12,Math.min(120,n)):Math.max(8,Math.min(40,n))}px, var(--mobile-mini-${title?"title":"subtitle"}-limit, ${title?120:40}px))`}:{}),
     ...(title&&style.titleFontWeight!=null&&Number.isFinite(Number(style.titleFontWeight))?{fontWeight:ts.titleFontWeight}:{}),
     ...(title&&style.titleLineHeight!=null&&Number.isFinite(Number(style.titleLineHeight))?{lineHeight:ts.titleLineHeight}:{}),
   };
@@ -128,6 +128,8 @@ function cmsTextContainerStyle(item: HomepageItem | null | undefined) {
     left: `${ts.textInsetXPx}px`,
     right: `${ts.textInsetXPx}px`,
     textAlign: ts.align.toLowerCase(),
+    "--mobile-text-margin-top": ts.positionY === "TOP" ? "0px" : "auto",
+    "--mobile-text-margin-bottom": ts.positionY === "BOTTOM" ? "0px" : "auto",
   };
 
   if (ts.positionY === "TOP") {
@@ -334,7 +336,7 @@ export default function StorefrontHomeClient({
                           style={{
                             ...cmsTextLineStyle(heroItem),
                             fontFamily: cmsItemTextStyle(heroItem).subtitleFont,
-                            fontSize: `${cmsItemTextStyle(heroItem).subtitleFontSizePx}px`,
+                            fontSize: `min(${cmsItemTextStyle(heroItem).subtitleFontSizePx}px, var(--mobile-cms-subtitle-limit, 40px))`,
                           }}
                         >
                           {heroItem.subtitleVi}
@@ -346,7 +348,7 @@ export default function StorefrontHomeClient({
                           style={{
                             ...cmsTextLineStyle(heroItem),
                             fontFamily: cmsItemTextStyle(heroItem).titleFont,
-                            fontSize: `${cmsItemTextStyle(heroItem).titleFontSizePx}px`,
+                            fontSize: `min(${cmsItemTextStyle(heroItem).titleFontSizePx}px, var(--mobile-cms-title-limit, 120px))`,
                             fontWeight: cmsItemTextStyle(heroItem).titleFontWeight,
                             lineHeight: cmsItemTextStyle(heroItem).titleLineHeight,
                           }}
@@ -360,7 +362,7 @@ export default function StorefrontHomeClient({
                           style={{
                             ...cmsTextLineStyle(heroItem),
                             fontFamily: cmsItemTextStyle(heroItem).bodyFont,
-                            fontSize: `${cmsItemTextStyle(heroItem).bodyFontSizePx}px`,
+                            fontSize: `min(${cmsItemTextStyle(heroItem).bodyFontSizePx}px, var(--mobile-cms-body-limit, 60px))`,
                           }}
                         >
                           {heroItem.bodyVi}
@@ -412,7 +414,7 @@ export default function StorefrontHomeClient({
                             style={{
                               ...cmsTextLineStyle(introItem),
                               fontFamily: cmsItemTextStyle(introItem).subtitleFont,
-                              fontSize: `${cmsItemTextStyle(introItem).subtitleFontSizePx}px`,
+                              fontSize: `min(${cmsItemTextStyle(introItem).subtitleFontSizePx}px, var(--mobile-cms-subtitle-limit, 40px))`,
                             }}
                           >
                             {introItem.subtitleVi}
@@ -424,7 +426,7 @@ export default function StorefrontHomeClient({
                             style={{
                               ...cmsTextLineStyle(introItem),
                               fontFamily: cmsItemTextStyle(introItem).titleFont,
-                              fontSize: `${cmsItemTextStyle(introItem).titleFontSizePx}px`,
+                              fontSize: `min(${cmsItemTextStyle(introItem).titleFontSizePx}px, var(--mobile-cms-title-limit, 120px))`,
                               fontWeight: cmsItemTextStyle(introItem).titleFontWeight,
                               lineHeight: cmsItemTextStyle(introItem).titleLineHeight,
                             }}
@@ -438,7 +440,7 @@ export default function StorefrontHomeClient({
                             style={{
                               ...cmsTextLineStyle(introItem),
                               fontFamily: cmsItemTextStyle(introItem).bodyFont,
-                              fontSize: `${cmsItemTextStyle(introItem).bodyFontSizePx}px`,
+                              fontSize: `min(${cmsItemTextStyle(introItem).bodyFontSizePx}px, var(--mobile-cms-body-limit, 60px))`,
                             }}
                           >
                             {introItem.bodyVi}

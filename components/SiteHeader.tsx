@@ -383,6 +383,7 @@ export default function SiteHeader() {
   const pathname = usePathname();
   const rootRef = useRef<HTMLElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
 
   const [navigation, setNavigation] =
     useState<NavigationConfig>(FALLBACK_NAVIGATION);
@@ -390,6 +391,7 @@ export default function SiteHeader() {
     useState<PublicWebsiteSettings>({ cartEnabled: false });
   const [openId, setOpenId] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [previewBackground, setPreviewBackground] = useState<string | null>(null);
   const surface = previewBackground ?? navigation.settings.siteBackgroundColor;
@@ -500,6 +502,51 @@ export default function SiteHeader() {
   }, []);
 
   useEffect(() => {
+    const media = window.matchMedia("(max-width: 900px)");
+    const sync = () => {
+      setIsMobile(media.matches);
+      setOpenId("");
+      setMobileOpen(false);
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => {
+      media.removeEventListener("change", sync);
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isMobile || !mobileOpen) return;
+    const header = rootRef.current;
+    const root = document.documentElement;
+    if (!header) return;
+    const updateTop = () => {
+      header.style.setProperty("--mobile-menu-top", `${Math.max(0, header.getBoundingClientRect().bottom)}px`);
+    };
+    updateTop();
+    if (navRef.current) navRef.current.scrollTop = 0;
+    root.classList.add("site-mobile-menu-lock");
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateTop);
+    observer?.observe(header);
+    window.addEventListener("resize", updateTop);
+    window.addEventListener("scroll", updateTop, { passive: true });
+    window.visualViewport?.addEventListener("resize", updateTop);
+    return () => {
+      root.classList.remove("site-mobile-menu-lock");
+      observer?.disconnect();
+      window.removeEventListener("resize", updateTop);
+      window.removeEventListener("scroll", updateTop);
+      window.visualViewport?.removeEventListener("resize", updateTop);
+      header.style.removeProperty("--mobile-menu-top");
+    };
+  }, [isMobile, mobileOpen]);
+
+  useEffect(() => {
     setOpenId("");
     setMobileOpen(false);
   }, [pathname]);
@@ -515,6 +562,7 @@ export default function SiteHeader() {
       const node = rootRef.current;
       if (node && !node.contains(event.target as Node)) {
         setOpenId("");
+        setMobileOpen(false);
       }
     };
 
@@ -553,6 +601,7 @@ export default function SiteHeader() {
   }
 
   function scheduleClose() {
+    if (isMobile) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
       setOpenId("");
@@ -560,15 +609,24 @@ export default function SiteHeader() {
   }
 
   function openMega(id: string) {
+    if (isMobile) return;
     clearCloseTimer();
     setOpenId(id);
   }
 
   function toggleMega(id: string) {
+    clearCloseTimer();
     setOpenId((current) => (current === id ? "" : id));
   }
 
+  function closeMenu() {
+    clearCloseTimer();
+    setOpenId("");
+    setMobileOpen(false);
+  }
+
   function onNavBlur(event: FocusEvent<HTMLElement>) {
+    if (isMobile) return;
     const next = event.relatedTarget as Node | null;
     if (next && event.currentTarget.contains(next)) return;
     scheduleClose();
@@ -601,7 +659,12 @@ export default function SiteHeader() {
             type="button"
             aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
             aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((current) => !current)}
+            aria-controls="site-main-navigation"
+            onClick={() => {
+              clearCloseTimer();
+              setOpenId("");
+              setMobileOpen(!mobileOpen);
+            }}
           >
             <span />
             <span />
@@ -611,6 +674,7 @@ export default function SiteHeader() {
             className="site-brand"
             href="/"
             aria-label="The 1970"
+            onClick={closeMenu}
             style={{
               justifyContent:
                 navigation.settings.headerLogoAlign === "CENTER"
@@ -641,8 +705,11 @@ export default function SiteHeader() {
           </Link>
 
           <nav
+            id="site-main-navigation"
+            ref={navRef}
             className={`site-mainnav${mobileOpen ? " is-mobile-open" : ""}`}
             aria-label="Danh mục sản phẩm"
+            aria-hidden={isMobile && !mobileOpen ? true : undefined}
             onBlur={onNavBlur}
           >
             {items.map((item) => {
@@ -660,6 +727,7 @@ export default function SiteHeader() {
                     className={`site-nav-link${active ? " is-active" : ""}`}
                     href={item.link || "/"}
                     key={item.id}
+                    onClick={closeMenu}
                   >
                     {item.labelVi || item.labelEn}
                   </Link>
@@ -706,7 +774,7 @@ export default function SiteHeader() {
                             <h2>{item.labelVi || item.labelEn}</h2>
                             <Link
                               href={item.link || "/"}
-                              onClick={() => setOpenId("")}
+                              onClick={closeMenu}
                             >
                               Xem tất cả {item.labelVi || item.labelEn}
                             </Link>
@@ -726,7 +794,7 @@ export default function SiteHeader() {
                                   <Link
                                     href={link.link || "/"}
                                     key={link.id}
-                                    onClick={() => setOpenId("")}
+                                    onClick={closeMenu}
                                   >
                                     {link.labelVi || link.labelEn}
                                   </Link>
@@ -745,7 +813,7 @@ export default function SiteHeader() {
                               className="site-mega-promo"
                               href={promo.link || item.link || "/"}
                               key={promo.id}
-                              onClick={() => setOpenId("")}
+                              onClick={closeMenu}
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
@@ -772,7 +840,7 @@ export default function SiteHeader() {
             <Link href="/collections/all">TÌM KIẾM</Link>
             <span className="site-lang">ENG</span>
             {websiteSettings.cartEnabled ? (
-              <Link className="site-bag" href="/cart">
+              <Link className="site-bag" href="/cart" onClick={closeMenu}>
                 GIỎ HÀNG
                 {cartCount > 0 ? <span>{cartCount}</span> : null}
               </Link>
@@ -782,11 +850,12 @@ export default function SiteHeader() {
       </header>
 
       <button
-        className={`site-mega-overlay${openId ? " is-visible" : ""}`}
+        className={`site-mega-overlay${(isMobile ? mobileOpen : openId) ? " is-visible" : ""}`}
+        style={{ "--mega-overlay-opacity": String(navigation.settings.megaOverlayOpacity) } as CSSProperties}
         type="button"
-        tabIndex={openId ? 0 : -1}
+        tabIndex={(isMobile ? mobileOpen : openId) ? 0 : -1}
         aria-label="Đóng menu"
-        onClick={() => setOpenId("")}
+        onClick={closeMenu}
       />
     </>
   );

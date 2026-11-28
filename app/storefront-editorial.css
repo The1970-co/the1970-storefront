@@ -619,12 +619,12 @@ a {
   transform: scale(1.03);
 }
 
-.the1970-featured-card:hover .img-main {
+.the1970-featured-card:hover .swap-hover .img-main {
   opacity: 0;
   transform: scale(1.02);
 }
 
-.the1970-featured-card:hover .img-hover {
+.the1970-featured-card:hover .swap-hover .img-hover {
   opacity: 1;
   transform: scale(1);
 }
@@ -2979,3 +2979,74 @@ body.cms-preview-mode .cms-preview-selected {
 }
 .cms-mini-caption-text > span { display: block; }
 .cms-mini-caption-text > :last-child { margin-bottom: 0; }
+
+/* Mobile storefront: retain the desktop CMS typography and layout unchanged. */
+@media (max-width: 767px) {
+  .cms-fullbleed-hero { display: flex; flex-direction: column; justify-content: flex-end; min-height: 70vh !important; }
+  @supports (height: 100svh) { .cms-fullbleed-hero { min-height: 70svh !important; } }
+  .cms-fullbleed-hero .cms-fullbleed-content,
+  .cms-fullbleed-hero.align-center .cms-fullbleed-content,
+  .cms-fullbleed-hero.align-right .cms-fullbleed-content {
+    position: relative; inset: auto; transform: none; width: 100%; max-width: none;
+    padding: 24px 20px 48px; overflow-wrap: anywhere;
+  }
+  .cms-fullbleed-hero.align-right .cms-fullbleed-content { text-align: right; }
+  .cms-fullbleed-content h1 { font-size: clamp(30px, 8.5vw, 44px); line-height: 1.08; margin-bottom: 12px; }
+  .cms-fullbleed-content p { font-size: 14px; line-height: 1.5; margin-bottom: 16px; }
+  .editorial-hero, .editorial-intro {
+    --mobile-cms-title-limit: clamp(21px, 6.4vw, 34px);
+    --mobile-cms-body-limit: 15px;
+    --mobile-cms-subtitle-limit: 12px;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    height: auto; max-height: none; min-width: 0;
+  }
+  .editorial-hero { min-height: clamp(330px, 115vw, 570px); }
+  .editorial-intro { --mobile-cms-title-limit: clamp(19px, 5.5vw, 29px); min-height: clamp(210px, 70vw, 380px); }
+  .editorial-side { display: flex; flex-direction: column; height: auto; max-height: none; min-height: 0; }
+  .editorial-hero > .editorial-hero-image,
+  .editorial-intro > .editorial-intro-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .editorial-hero-content, .editorial-intro-inner {
+    position: relative; inset: auto !important; transform: none !important;
+    width: 100%; max-width: 100%; padding: 24px 18px 40px; overflow-wrap: anywhere;
+    margin-top: var(--mobile-text-margin-top, auto); margin-bottom: var(--mobile-text-margin-bottom, 0px);
+  }
+  .editorial-hero-content h2, .editorial-intro-inner h3 { line-height: 1.15 !important; }
+  .editorial-hero-content p, .editorial-intro-inner p { line-height: 1.5; }
+  .editorial-hero-actions a, .the1970-story-btn { min-height: 44px; max-width: 100%; height: auto; padding-block: 10px; white-space: normal; text-align: center; }
+  .editorial-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; align-items: stretch; }
+  .editorial-mini-card { min-width: 0; height: auto; }
+  .editorial-mini-card > .editorial-mini-content.cms-mini-caption {
+    --mobile-mini-title-limit: clamp(14px, 4.4vw, 20px);
+    --mobile-mini-subtitle-limit: clamp(10px, 3vw, 13px);
+    height: auto !important; min-height: 0 !important; flex: 1 0 auto !important;
+    overflow: visible; padding: 12px 12px 14px;
+  }
+  .cms-mini-caption-text { margin-block: 0 !important; }
+  .cms-mini-caption-text h4 { font-size: clamp(14px, 4.4vw, 20px); line-height: 1.17 !important; margin-bottom: 6px; }
+  .cms-mini-caption-text > span { font-size: clamp(10px, 3vw, 13px); line-height: 1.45; letter-spacing: .1em; white-space: normal; }
+  .the1970-story-media, .the1970-story-media.split {
+    display: flex; align-items: flex-end; aspect-ratio: auto; min-height: clamp(320px, 116vw, 550px);
+  }
+  .the1970-story-media > img, .the1970-story-media > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .the1970-story-media .the1970-story-content, .the1970-story-media.split .the1970-story-content {
+    position: relative; inset: auto; width: 100%; max-width: none; padding: 24px 18px; overflow-wrap: anywhere;
+  }
+  .the1970-story-media .the1970-story-content h2, .the1970-story-media.split .the1970-story-content h2 {
+    font-size: clamp(25px, 7.3vw, 35px); line-height: 1.1; margin-bottom: 12px;
+  }
+  .the1970-story-content p { font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+  .the1970-products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .the1970-products-grid .product-card, .the1970-products-grid .product-info { min-width: 0; overflow-wrap: anywhere; }
+  .the1970-products-grid .product-info h3 { font-size: clamp(14px, 4vw, 17px); line-height: 1.25; }
+  .the1970-products-title h2, .the1970-featured-head h3 { font-size: clamp(20px, 6vw, 28px); line-height: 1.15; }
+  .the1970-products-title span, .the1970-featured-head span { min-width: 0; }
+  .fade-up, .fade-up.show { opacity: 1; transform: none; transition: none; }
+}
+/* Touchscreens have no reliable hover. Never hide the main photo on a tap. */
+@media (hover: none), (pointer: coarse) {
+  .the1970-featured-card .the1970-featured-image .img-main,
+  .the1970-featured-card:hover .the1970-featured-image.swap-hover .img-main { opacity: 1; transform: none; }
+  .the1970-featured-card .the1970-featured-image .img-hover,
+  .the1970-featured-card:hover .the1970-featured-image.swap-hover .img-hover { opacity: 0; }
+  .the1970-featured-card:hover .the1970-featured-image::after { opacity: 0; }
+}
