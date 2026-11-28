@@ -1,6 +1,8 @@
 :root {
-  --site-header-bg: #f4efe7;
-  --site-header-text: #1d1c19;
+  --the1970-surface: #f4efe7;
+  --the1970-surface-text: #1d1c19;
+  --site-header-bg: var(--the1970-surface);
+  --site-header-text: var(--the1970-surface-text);
   --menu-font-family: Georgia, "Times New Roman", serif;
   --menu-font-size: 12px;
   --menu-gap: 28px;
@@ -530,4 +532,60 @@
   .site-mega-overlay {
     transition: none !important;
   }
+}
+
+/* Global theme, intentionally shared across header, menu and editorial captions. */
+:root body { background-color: var(--the1970-surface) !important; }
+.site-shell-header .site-mega,
+.site-shell-header .site-mega-inner,
+.site-shell-header .site-mega-promo,
+.site-shell-header .site-mega-promo span {
+  background-color: var(--site-header-bg);
+  color: var(--site-header-text);
+}
+.site-shell-header .site-mega-heading a,
+.site-shell-header .site-mega-column h3,
+.site-shell-header .site-mega-column a { color: var(--site-header-text); }
+.site-shell-header .site-nav-link::after,
+.site-shell-header .site-mobile-toggle span { background-color: var(--site-header-text); }
+
+/* Header row stays centred, but the absolute mega panel is positioned against
+   the full-width header rather than the max-width grid row. */
+@media (min-width: 901px) {
+  .site-shell-header .site-header-row,
+  .site-shell-header .site-mainnav,
+  .site-shell-header .site-nav-item { position: static; }
+  .site-shell-header .site-mega {
+    inset-inline: 0;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+  }
+  .site-shell-header .site-mega-inner { margin-inline: auto; }
+}
+@media (max-width: 900px) {
+  .site-shell-header .site-mainnav { background-color: var(--site-header-bg); }
+}
+
+/* The common background is authoritative for text surfaces, not photographs,
+   overlays, CTA buttons or the dark announcement strip. */
+:root .editorial-mini-card > .editorial-mini-content,
+:root .editorial-mini-card > .editorial-mini-content.cms-mini-caption,
+:root .the1970-featured-head,
+:root .product-card .product-info {
+  background-color: var(--the1970-surface) !important;
+  color: var(--the1970-surface-text);
+}
+:root .editorial-mini-content h4,
+:root .editorial-mini-content span,
+:root .the1970-featured-head h3,
+:root .product-card .product-info h3,
+:root .product-card .product-info p,
+:root .product-card .product-info .product-price,
+:root .product-card .product-info .product-more { color: var(--the1970-surface-text); }
+:root .the1970-featured-row,
+:root .the1970-products-section,
+:root .the1970-products-head {
+  background-color: var(--the1970-surface);
+  color: var(--the1970-surface-text);
 }

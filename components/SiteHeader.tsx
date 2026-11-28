@@ -45,6 +45,7 @@ type NavigationSettings = {
   announcementEnabled: boolean;
   announcementTextVi: string;
   announcementLink: string;
+  siteBackgroundColor: string;
   headerLogoUrl: string;
   headerLogoWidth: number;
   headerLogoAlign: "LEFT" | "CENTER" | "RIGHT";
@@ -81,6 +82,7 @@ const DEFAULT_NAV_SETTINGS: NavigationSettings = {
   announcementEnabled: true,
   announcementTextVi: "THE 1970 — EST. 2015",
   announcementLink: "",
+  siteBackgroundColor: "#F4EFE7",
   headerLogoUrl: "",
   headerLogoWidth: 118,
   headerLogoAlign: "LEFT",
@@ -231,10 +233,21 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
   return Math.min(max, Math.max(min, number));
 }
 
+function normalizeBackground(value: unknown) {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
+    ? value.toUpperCase() : DEFAULT_NAV_SETTINGS.siteBackgroundColor;
+}
+function themeForeground(hex: string) {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const linear = rgb.map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2] > .179 ? "#1D1C19" : "#FFFFFF";
+}
+
 function normalizeNavigation(raw: any): NavigationConfig {
   const rawSettings = raw?.settings || {};
 
   const settings: NavigationSettings = {
+    siteBackgroundColor: normalizeBackground(rawSettings.siteBackgroundColor),
     menuFontFamily:
       rawSettings.menuFontFamily === "SANS" ? "SANS" : "SERIF",
     menuFontSize: clampNumber(
@@ -378,15 +391,54 @@ export default function SiteHeader() {
   const [openId, setOpenId] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
+  const [previewBackground, setPreviewBackground] = useState<string | null>(null);
+  const surface = previewBackground ?? navigation.settings.siteBackgroundColor;
+  const surfaceText = themeForeground(surface);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--the1970-surface", surface);
+    root.style.setProperty("--the1970-surface-text", surfaceText);
+    return () => {
+      root.style.removeProperty("--the1970-surface");
+      root.style.removeProperty("--the1970-surface-text");
+    };
+  }, [surface, surfaceText]);
+
+  useEffect(() => {
+    if (window.parent === window || new URLSearchParams(window.location.search).get("themePreview") !== "1") return;
+    const allowed = new Set(["https://operations.the1970.co"]);
+    if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+      allowed.add("http://localhost:3000");
+      allowed.add("http://127.0.0.1:3000");
+      allowed.add("https://localhost:3000");
+      allowed.add("https://127.0.0.1:3000");
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent || !allowed.has(event.origin)) return;
+      if (event.data?.type !== "THE1970_THEME_PREVIEW" ||
+          typeof event.data.color !== "string" || !/^#[0-9a-f]{6}$/i.test(event.data.color)) return;
+      setPreviewBackground(normalizeBackground(event.data.color));
+    };
+    window.addEventListener("message", onMessage);
+    // Notify only explicitly trusted origins. No credentials or settings are sent.
+    for (const origin of allowed) {
+      window.parent.postMessage({ type: "THE1970_THEME_PREVIEW_READY" }, origin);
+    }
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
 
   useEffect(() => {
     let alive = true;
 
     // Navigation phải độc lập với Website Settings.
     // Settings lỗi không được phép làm mất menu/logo và rơi về fallback.
-    void fetch("/api/storefront/navigation?market=VN", {
-      cache: "no-store",
-    })
+    let navRequest = 0;
+    function refreshNavigation() {
+      const requestId = ++navRequest;
+      void fetch("/api/storefront/navigation?market=VN", {
+        cache: "no-store",
+      })
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(`Navigation ${response.status}`);
@@ -395,12 +447,17 @@ export default function SiteHeader() {
       })
       .then((navigationData) => {
         if (!alive) return;
+        if (requestId !== navRequest) return;
         setNavigation(normalizeNavigation(navigationData));
       })
       .catch(() => {
         // Chỉ giữ fallback hiện tại nếu navigation thật sự lỗi.
         // Không reset do lỗi của endpoint khác.
       });
+
+    }
+    refreshNavigation();
+    window.addEventListener("focus", refreshNavigation);
 
     void fetch("/api/storefront/settings?market=VN", {
       cache: "no-store",
@@ -424,6 +481,7 @@ export default function SiteHeader() {
 
     return () => {
       alive = false;
+      window.removeEventListener("focus", refreshNavigation);
     };
   }, []);
 
@@ -475,6 +533,8 @@ export default function SiteHeader() {
   );
 
   const headerStyle = {
+    "--site-header-bg": surface,
+    "--site-header-text": surfaceText,
     "--menu-font-family":
       navigation.settings.menuFontFamily === "SANS"
         ? "Arial, Helvetica, sans-serif"
