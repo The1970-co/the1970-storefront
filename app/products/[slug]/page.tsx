@@ -1,4 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import type { Metadata } from "next";
+import { productPath, siteOrigin, withQuery, validSlug, type QueryParams } from "@/lib/storefront-url";
+import { seoProduct, plainText } from "@/lib/storefront-public-seo";
 import ProductDetailClient from "@/components/ProductDetailClient";
 import { normalizeDetailConfig } from "@/lib/product-detail-layout";
 
@@ -77,12 +80,29 @@ async function request(path: string) {
   }
 }
 
+export async function generateMetadata({params}: {params: Promise<{slug: string}>}): Promise<Metadata> {
+  const {slug} = await params;
+  const product = await seoProduct(slug);
+  if (!product || typeof product.slug !== "string") return {robots: {index: false}};
+  const title = plainText(product.seoTitleVi || product.name || product.titleVi) || "THE 1970";
+  const description = plainText(product.seoDescriptionVi || product.shortDescription || product.description).slice(0, 180);
+  const canonical = siteOrigin() + productPath(product.slug);
+  const image = String(product.coverImageUrl || product.imageUrl || "");
+  const images = /^https?:\/\//i.test(image) ? [image] : undefined;
+  return {title, description: description || undefined, alternates: {canonical},
+    openGraph: {title, description: description || undefined, url: canonical, images, type: "website"},
+    twitter: {card: "summary_large_image", title, description: description || undefined, images}};
+}
+
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<QueryParams>;
 }) {
   const { slug } = await params;
+  if (!validSlug(slug)) notFound();
 
   const [rawProduct, rawProducts, rawHomepage] = await Promise.all([
     request(`/storefront/products/${encodeURIComponent(slug)}`),
@@ -90,7 +110,10 @@ export default async function ProductDetailPage({
     request("/storefront/homepage?market=VN"),
   ]);
 
-  if (!rawProduct) notFound();
+  if (!rawProduct || !validSlug(rawProduct.slug)) notFound();
+  if (rawProduct.slug !== slug) {
+    permanentRedirect(withQuery(productPath(rawProduct.slug), await searchParams));
+  }
 
   const listRow = Array.isArray(rawProducts) ? rawProducts.find(row=>String(row?.slug||"").toLowerCase()===String(slug).toLowerCase()) : undefined;
   // Older detail endpoints may return only the cover; use the same published product's full gallery when available.
@@ -119,5 +142,19 @@ export default async function ProductDetailPage({
   const related = options.relatedEnabled ? [...allOtherProducts].sort((a,b)=>score(b)-score(a)).filter((item,index,array)=>array.findIndex(candidate=>candidate.id===item.id)===index).slice(0,options.relatedLimit) : [];
   const mixSlugs = [...new Set((detail.mixSlugs || "").split(/[,\n]/).map(slug=>slug.trim()).filter(Boolean))];
   const mix = mixSlugs.flatMap(slug=>allOtherProducts.filter(item=>item.slug===slug)).slice(0,12);
-  return <ProductDetailClient key={product.id} product={product} related={related} options={options} detail={detail} mix={mix} />;
+  const canonical = siteOrigin() + productPath(product.slug);
+  const offers = product.variants.filter((v: {price: number}) => Number.isFinite(v.price) && v.price > 0).map((v: {price:number;stock:number;sku:string}) => ({
+    "@type": "Offer", url: canonical, priceCurrency: "VND", price: v.price,
+    availability: v.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+    ...(v.sku ? {sku: v.sku} : {}),
+  }));
+  const jsonLd = {"@context":"https://schema.org", "@type":"Product", name:plainText(product.name),
+    description:plainText(product.description || product.shortDescription) || undefined,
+    image:product.images.map(image => image.url).filter(url => /^https?:\/\//i.test(url)),
+    url:canonical, brand:{"@type":"Brand",name:"The 1970"},
+    ...(offers.length ? {offers} : {})};
+  return <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd).replace(/</g, "\\u003c")}} />
+    <ProductDetailClient key={product.id} product={product} related={related} options={options} detail={detail} mix={mix} />
+  </>;
 }

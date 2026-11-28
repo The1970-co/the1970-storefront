@@ -1,13 +1,21 @@
 import { headers } from "next/headers";
+import type { Metadata } from "next";
+import { collectionPath, siteOrigin, validSlug } from "@/lib/storefront-url";
 import ProductCard from "@/components/ProductCard";
 import { getProducts } from "@/lib/core-api";
 import { marketFromHost } from "@/lib/market";
 
 function normalizeCollectionSlug(value: string) {
-  return decodeURIComponent(value || "")
+  return (value || "")
     .trim()
     .toLowerCase()
     .replace(/^\/+|\/+$/g, "");
+}
+
+export async function generateMetadata({params}: {params: Promise<{slug: string}>}): Promise<Metadata> {
+  const slug = normalizeCollectionSlug((await params).slug);
+  if (!validSlug(slug)) return {robots:{index:false}};
+  return {alternates:{canonical:siteOrigin()+collectionPath(slug)}};
 }
 
 export default async function Collection({
