@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Variant = {
   id: string;
@@ -245,29 +245,7 @@ export default function ProductDetailClient({
     <>
       <main className="ts-pdp">
         <div className="ts-pdp-shell">
-          <section className="ts-pdp-gallery" aria-label="Ảnh sản phẩm">
-            {(product.images.length
-              ? product.images
-              : currentImage
-                ? [{ url: currentImage, alt: product.name }]
-                : []
-            ).map((image, index) => (
-              <figure
-                className={`ts-pdp-image ts-pdp-image-${(index % 4) + 1}`}
-                key={`${image.url}-${index}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={image.url}
-                  alt={image.alt || `${product.name} ${index + 1}`}
-                />
-              </figure>
-            ))}
-
-            {!product.images.length && !currentImage ? (
-              <div className="ts-pdp-image-empty">Chưa có ảnh website</div>
-            ) : null}
-          </section>
+          <ProductGallery key={product.id || product.slug} product={product} />
 
           <aside className="ts-pdp-info">
             <div className="ts-pdp-sticky">
@@ -557,7 +535,7 @@ export default function ProductDetailClient({
                     <div className="ts-pdp-related-image">
                       {item.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.imageUrl} alt={item.name} />
+                        <GalleryImage url={item.imageUrl} alt={item.name} kind="related" />
                       ) : null}
                       {!available ? (
                         <span className="ts-pdp-related-badge">
@@ -646,15 +624,7 @@ export default function ProductDetailClient({
               <span>Tạm tính</span>
               <strong>{money(cartTotal)}</strong>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setCartOpen(false);
-                window.location.href = "/cart";
-              }}
-            >
-              THANH TOÁN
-            </button>
+            <button type="button">THANH TOÁN</button>
           </footer>
         </aside>
       </div>
@@ -813,5 +783,121 @@ function Measure({
         <p>{body}</p>
       </div>
     </div>
+  );
+}
+
+
+/** Only transform standard, versioned public Cloudinary asset URLs.
+ * Leave signed, transformed, or other CDN URLs as-is. */
+function galleryUrl(original: string, width: number, quality: number) {
+  try {
+    const u = new URL(original);
+    if (u.hostname !== "res.cloudinary.com" || u.search || u.hash) return original;
+    const match = u.pathname.match(/^\/([^/]+)\/image\/upload\/(v[0-9]+\/.+)$/);
+    if (!match) return original;
+    u.pathname = `/${match[1]}/image/upload/c_limit,w_${width},q_${quality},f_auto/${match[2]}`;
+    return u.toString();
+  } catch {
+    return original;
+  }
+}
+
+type GalleryKind = "main" | "thumb" | "zoom" | "related";
+function GalleryImage({ url, alt, kind }: { url: string; alt: string; kind: GalleryKind }) {
+  const [failed, setFailed] = useState(false);
+  const widths = kind === "main" ? [480, 800, 1200, 1600] : kind === "related" ? [320, 480, 640] : [];
+  const width = kind === "thumb" ? 160 : kind === "zoom" ? 2000 : kind === "related" ? 480 : 800;
+  const q = kind === "zoom" ? 85 : kind === "main" ? 80 : 75;
+  const src = galleryUrl(url, width, q);
+  const responsive = !failed && widths.length > 0 && src !== url;
+  const sizes = kind === "main" ? "(max-width: 900px) 100vw, 60vw" : "(max-width: 900px) 50vw, 25vw";
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={failed ? url : src}
+      srcSet={responsive ? widths.map(w => `${galleryUrl(url, w, q)} ${w}w`).join(", ") : undefined}
+      sizes={responsive ? sizes : undefined}
+      alt={alt}
+      loading={kind === "main" || kind === "zoom" ? "eager" : "lazy"}
+      fetchPriority={kind === "main" ? "high" : kind === "thumb" || kind === "related" ? "low" : "auto"}
+      decoding="async"
+      draggable={false}
+      onError={() => { if (!failed && src !== url) setFailed(true); }}
+    />
+  );
+}
+
+function ProductGallery({ product }: { product: Product }) {
+  const images = product.images?.length ? product.images : product.imageUrl ? [{url: product.imageUrl, alt: product.name}] : [];
+  const [active, setActive] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const thumbnails = useRef<HTMLDivElement>(null);
+  const touch = useRef<{x: number; y: number} | null>(null);
+  const count = images.length;
+  const index = Math.min(active, Math.max(0, count - 1));
+  const current = images[index];
+  const go = (delta: number) => setActive(i => count ? (i + delta + count) % count : 0);
+
+  // Keep the selected thumbnail visible without scrolling the entire page.
+  useEffect(() => {
+    const list = thumbnails.current;
+    const item = list?.children[index] as HTMLElement | undefined;
+    if (!list || !item) return;
+    const a = list.getBoundingClientRect(), b = item.getBoundingClientRect();
+    if (b.top < a.top) list.scrollTop -= a.top - b.top;
+    if (b.bottom > a.bottom) list.scrollTop += b.bottom - a.bottom;
+    if (b.left < a.left) list.scrollLeft -= a.left - b.left;
+    if (b.right > a.right) list.scrollLeft += b.right - a.right;
+  }, [index]);
+
+  function openZoom() {
+    const el = dialog.current;
+    if (!el || el.open) return;
+    setZoom(true);
+    el.showModal();
+  }
+
+  if (!current) return <section className="ts-pdp-gallery"><div className="ts-pdp-image-empty">Chưa có ảnh website</div></section>;
+  const alt = current.alt || `${product.name} – ảnh ${index + 1}`;
+  return (
+    <section className={`ts-pdp-gallery ts-gallery-new${count === 1 ? " ts-gallery-single" : ""}`} aria-label="Ảnh sản phẩm"
+      onKeyDown={e => {
+        if (count < 2) return;
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); go(e.key === "ArrowRight" ? 1 : -1); }
+      }}>
+      <div className="ts-gallery-stage" onTouchStart={e => {
+        const t = e.touches[0]; touch.current = t ? {x:t.clientX,y:t.clientY} : null;
+      }} onTouchCancel={() => { touch.current = null; }} onTouchEnd={e => {
+        const start = touch.current, end = e.changedTouches[0]; touch.current = null;
+        if (!start || !end || count < 2) return;
+        const dx = end.clientX - start.x, dy = end.clientY - start.y;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1);
+      }}>
+        <GalleryImage key={current.url} url={current.url} alt={alt} kind="main" />
+        {count > 1 && <>
+          <button className="ts-gallery-arrow ts-gallery-prev" type="button" aria-label="Ảnh trước" onClick={() => go(-1)}>‹</button>
+          <button className="ts-gallery-arrow ts-gallery-next" type="button" aria-label="Ảnh tiếp theo" onClick={() => go(1)}>›</button>
+        </>}
+        <button className="ts-gallery-expand" type="button" onClick={openZoom} aria-label="Phóng to ảnh">＋</button>
+        {count > 1 && <span className="ts-gallery-count" aria-live="polite">{index + 1} / {count}</span>}
+      </div>
+      {count > 1 && <div className="ts-gallery-thumbs" ref={thumbnails} aria-label="Chọn ảnh sản phẩm">
+        {images.map((image, i) => <button key={image.url} type="button" aria-label={`Xem ảnh ${i + 1}`} aria-pressed={i === index} onClick={() => setActive(i)}>
+          <GalleryImage url={image.url} alt="" kind="thumb" />
+        </button>)}
+      </div>}
+      <dialog ref={dialog} className="ts-gallery-dialog" aria-label="Ảnh sản phẩm phóng to" onClose={() => setZoom(false)} onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        {zoom && <div className="ts-gallery-dialog-inner">
+          <GalleryImage key={current.url} url={current.url} alt={alt} kind="zoom" />
+          <button type="button" className="ts-gallery-close" aria-label="Đóng ảnh phóng to" onClick={() => dialog.current?.close()}>×</button>
+          {count > 1 && <>
+            <button type="button" className="ts-gallery-arrow ts-gallery-prev" aria-label="Ảnh trước" onClick={() => go(-1)}>‹</button>
+            <button type="button" className="ts-gallery-arrow ts-gallery-next" aria-label="Ảnh tiếp theo" onClick={() => go(1)}>›</button>
+            <span className="ts-gallery-count">{index + 1} / {count}</span>
+          </>}
+        </div>}
+      </dialog>
+    </section>
   );
 }
