@@ -4,6 +4,8 @@ import { collectionPath, siteOrigin, validSlug } from "@/lib/storefront-url";
 import ProductCard from "@/components/ProductCard";
 import { getProducts } from "@/lib/core-api";
 import { marketFromHost } from "@/lib/market";
+import { publicSeoRequest } from "@/lib/storefront-public-seo";
+import { includedCollectionSlugs } from "@/lib/website-collection-tree";
 
 function normalizeCollectionSlug(value: string) {
   return (value || "")
@@ -31,12 +33,13 @@ export default async function Collection({
 
   let products = await getProducts(market.code);
 
-  // Menu website là nguồn danh mục duy nhất:
-  // /collections/shirts -> WebsiteProduct.websiteCategorySlugs chứa "shirts".
   if (!["all", "sale"].includes(slug)) {
-    products = products.filter((product) =>
-      product.websiteCategorySlugs.includes(slug),
-    );
+    // Use published navigation: adding or moving a menu child needs no product migration.
+    const navigation = await publicSeoRequest(`/storefront/navigation?market=${encodeURIComponent(market.code)}`)
+      .catch(error => { console.error("[collections] Navigation unavailable", error); return null; });
+    const accepted = includedCollectionSlugs(slug, navigation);
+    products = products.filter(product => Array.isArray(product.websiteCategorySlugs) &&
+      product.websiteCategorySlugs.some(value => accepted.has(value.trim().toLowerCase())));
   }
 
   return (
