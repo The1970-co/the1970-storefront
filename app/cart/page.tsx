@@ -3,7 +3,7 @@
 import "./cart.css";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 
 type CartItem={
   productId:string;variantId:string;slug?:string;name:string;color:string;size:string;
@@ -19,43 +19,106 @@ const CART_KEY="the1970_cart";
 const base=()=> (process.env.NEXT_PUBLIC_CORE_API_URL||"http://localhost:3001").replace(/\/$/,"");
 const money=(v:number)=>new Intl.NumberFormat("vi-VN").format(v)+"đ";
 
+type AddressOption={id:string;name:string};
+type AddressState={path:string;rows:AddressOption[];loading:boolean;error:string};
+const addressCache=new Map<string,AddressOption[]>();
+function useAddressList(path:string, enabled:boolean){
+  const [attempt,setAttempt]=useState(0);
+  const [state,setState]=useState<AddressState>({path:"",rows:[],loading:false,error:""});
+  useEffect(()=>{
+    if(!enabled||!path)return;
+    const cached=addressCache.get(path);
+    if(cached){setState({path,rows:cached,loading:false,error:""});return;}
+    const controller=new AbortController();
+    setState({path,rows:[],loading:true,error:""});
+    void (async()=>{
+      try{
+        const r=await fetch(`${base()}/storefront/commerce/addresses/${path}`,{signal:controller.signal});
+        const data=await r.json().catch(()=>null);
+        if(!r.ok||!Array.isArray(data))throw new Error("address");
+        const rows:AddressOption[]=data.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string");
+        if(!rows.length)throw new Error("empty");
+        if(controller.signal.aborted)return;
+        addressCache.set(path,rows);
+        setState({path,rows,loading:false,error:""});
+      }catch{
+        if(!controller.signal.aborted)setState({path,rows:[],loading:false,error:"Chưa tải được địa chỉ. Vui lòng thử lại."});
+      }
+    })();
+    return ()=>controller.abort();
+  },[path,enabled,attempt]);
+  const current:AddressState=enabled&&path?(state.path===path?state:{path,rows:[],loading:true,error:""}):{path:"",rows:[],loading:false,error:""};
+  return {...current,retry:()=>{addressCache.delete(path);setAttempt(n=>n+1);}};
+}
+function foldAddress(value:string){return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLowerCase().trim();}
+function AddressDropdown({label,value,data,disabled,onChange}:{label:string;value:string;data:ReturnType<typeof useAddressList>;disabled:boolean;onChange:(id:string)=>void}){
+  const [open,setOpen]=useState(false);
+  const [query,setQuery]=useState("");
+  const wrap=useRef<HTMLDivElement>(null);
+  const trigger=useRef<HTMLButtonElement>(null);
+  const search=useRef<HTMLInputElement>(null);
+  const selected=data.rows.find(x=>x.id===value);
+  const filtered=data.rows.filter(x=>foldAddress(x.name).includes(foldAddress(query)));
+  useEffect(()=>{if(disabled||data.loading||data.error){setOpen(false);setQuery("");}},[disabled,data.loading,data.error]);
+  useEffect(()=>{
+    if(!open)return;
+    search.current?.focus();
+    const close=(event:PointerEvent)=>{if(!wrap.current?.contains(event.target as Node))setOpen(false);};
+    document.addEventListener("pointerdown",close);
+    return ()=>document.removeEventListener("pointerdown",close);
+  },[open]);
+  function choose(id:string){onChange(id);setOpen(false);setQuery("");trigger.current?.focus();}
+  return <div className="web-address-dropdown" ref={wrap} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setOpen(false);}} onKeyDown={e=>{if(e.key==="Escape"&&open){e.stopPropagation();setOpen(false);trigger.current?.focus();}}}>
+    <button ref={trigger} type="button" className="web-address-trigger" aria-label={label} aria-expanded={open} disabled={disabled||data.loading||!!data.error||!data.rows.length} onClick={()=>{setQuery("");setOpen(v=>!v);}}>
+      <span className={selected?"":"web-address-placeholder"}>{selected?.name||(data.loading?"Đang tải…":`Chọn ${label.toLowerCase()}`)}</span><span aria-hidden="true">▾</span>
+    </button>
+    {data.error&&!disabled?<div className="web-address-error" role="alert">{data.error} <button type="button" onClick={data.retry}>Thử lại</button></div>:null}
+    {open&&!disabled&&!data.loading&&!data.error?<div className="web-address-menu">
+      <input ref={search} aria-label={`Tìm ${label}`} placeholder="Gõ để tìm nhanh…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&filtered.length===1){e.preventDefault();choose(filtered[0].id);}else if(e.key==="ArrowDown"){e.preventDefault();wrap.current?.querySelector<HTMLButtonElement>(".web-address-option")?.focus();}}}/>
+      <div className="web-address-options" role="group" aria-label={label}>
+        {filtered.length?filtered.map(x=><button key={x.id} type="button" className={`web-address-option${x.id===value?" is-selected":""}`} onClick={()=>choose(x.id)} onKeyDown={e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const next=e.key==="ArrowDown"?e.currentTarget.nextElementSibling:e.currentTarget.previousElementSibling;if(next instanceof HTMLButtonElement)next.focus();else if(e.key==="ArrowUp")search.current?.focus();}}}>{x.name}{x.id===value?<span aria-hidden="true">✓</span>:null}</button>):<p>Không tìm thấy địa chỉ.</p>}
+      </div>
+    </div>:null}
+  </div>;
+}
+
 export default function CartPage(){
   const [items,setItems]=useState<CartItem[]>([]);
   const [settings,setSettings]=useState<Settings|null>(null);
-  const [form,setForm]=useState({fullName:"",phone:"",email:"",addressLine1:"",addressLine2:"",ward:"",district:"",province:"",note:""});
-  const [quote,setQuote]=useState<any>(null);
+  const [form,setForm]=useState({fullName:"",phone:"",email:"",addressLine1:"",addressLine2:"",note:""});
+  const [hydrated,setHydrated]=useState(false);
+  const [provinceId,setProvinceId]=useState("");
+  const [districtId,setDistrictId]=useState("");
+  const [wardCode,setWardCode]=useState("");
+  const provinces=useAddressList("provinces", Boolean(settings?.cartEnabled));
+  const districts=useAddressList(provinceId ? `districts?provinceId=${encodeURIComponent(provinceId)}` : "", Boolean(settings?.cartEnabled));
+  const wards=useAddressList(provinceId && districtId ? `wards?provinceId=${encodeURIComponent(provinceId)}&districtId=${encodeURIComponent(districtId)}` : "", Boolean(settings?.cartEnabled));
   const [order,setOrder]=useState<any>(null);
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
 
   useEffect(()=>{
     try{const x=JSON.parse(localStorage.getItem(CART_KEY)||"[]");setItems(Array.isArray(x)?x:[])}catch{}
-    void fetch(`${base()}/storefront/settings?market=VN`).then(r=>r.json()).then(setSettings).catch(()=>{});
+    setHydrated(true);
+    void fetch(`${base()}/storefront/settings?market=VN`).then(r=>{if(!r.ok)throw new Error("settings");return r.json()}).then(setSettings).catch(()=>setError("Chưa tải được cài đặt giỏ hàng. Vui lòng tải lại trang."));
   },[]);
 
-  useEffect(()=>{localStorage.setItem(CART_KEY,JSON.stringify(items));window.dispatchEvent(new Event("the1970-cart-updated"))},[items]);
+  useEffect(()=>{if(!hydrated)return;localStorage.setItem(CART_KEY,JSON.stringify(items));window.dispatchEvent(new Event("the1970-cart-updated"))},[items,hydrated]);
 
   const subtotal=useMemo(()=>items.reduce((s,x)=>s+Number(x.price||0)*Number(x.qty||0),0),[items]);
 
-  async function getQuote(){
-    if(!form.phone)return setError("Nhập số điện thoại trước.");
-    try{
-      setBusy(true);setError("");
-      const r=await fetch(`${base()}/storefront/commerce/quote`,{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({market:"VN",phone:form.phone,items:items.map(x=>({variantId:x.variantId,qty:x.qty}))})
-      });
-      const j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j?.message||"Không tính được ưu đãi.");
-      setQuote(j);
-    }catch(e){setError(e instanceof Error?e.message:"Lỗi quote.")}finally{setBusy(false)}
-  }
-
   async function checkout(){
+    if(busy || !settings?.cartEnabled || !settings.checkoutEnabled || !items.length) return;
+    if(!form.fullName.trim() || !form.phone.trim() || !form.addressLine1.trim()) return setError("Vui lòng nhập họ tên, số điện thoại và địa chỉ nhận hàng.");
+    const province=provinces.rows.find(x=>x.id===provinceId);
+    const district=districts.rows.find(x=>x.id===districtId);
+    const ward=wards.rows.find(x=>x.id===wardCode);
+    if(!province || !district || !ward) return setError("Vui lòng chọn đủ tỉnh / thành, quận / huyện và phường / xã.");
     try{
       setBusy(true);setError("");
       const r=await fetch(`${base()}/storefront/commerce/orders`,{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({...form,market:"VN",items:items.map(x=>({variantId:x.variantId,qty:x.qty}))})
+        body:JSON.stringify({...form,province:province.name,district:district.name,ward:ward.name,provinceId,districtId,wardCode,market:"VN",items:items.map(x=>({variantId:x.variantId,qty:x.qty}))})
       });
       const j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j?.message||"Không tạo được đơn.");
       setOrder(j);localStorage.removeItem(CART_KEY);window.dispatchEvent(new Event("the1970-cart-updated"));setItems([]);
@@ -97,16 +160,20 @@ export default function CartPage(){
 
       <aside className="web-checkout">
         <h2>Thông tin nhận hàng</h2>
-        {["fullName","phone","email","addressLine1","addressLine2","ward","district","province","note"].map(k=>
-          <input key={k} value={(form as any)[k]} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}
-            placeholder={({fullName:"Họ tên",phone:"Số điện thoại",email:"Email",addressLine1:"Địa chỉ",addressLine2:"Địa chỉ bổ sung",ward:"Phường/Xã",district:"Quận/Huyện",province:"Tỉnh/Thành",note:"Ghi chú"} as any)[k]}
-          />)}
-        <button className="web-quote-btn" disabled={busy||!items.length} onClick={()=>void getQuote()}>Kiểm tra ưu đãi theo SĐT</button>
+        <div className="web-address-fields">
+          <input aria-label="Họ và tên" autoComplete="name" value={form.fullName} onChange={e=>setForm(v=>({...v,fullName:e.target.value}))} placeholder="Họ và tên" disabled={busy}/>
+          <input aria-label="Số điện thoại" type="tel" autoComplete="tel" value={form.phone} onChange={e=>setForm(v=>({...v,phone:e.target.value}))} placeholder="Số điện thoại" disabled={busy}/>
+          <input aria-label="Email" type="email" autoComplete="email" value={form.email} onChange={e=>setForm(v=>({...v,email:e.target.value}))} placeholder="Email (không bắt buộc)" disabled={busy}/>
+          <AddressDropdown label="Tỉnh / Thành phố" value={provinceId} data={provinces} disabled={busy} onChange={id=>{setProvinceId(id);setDistrictId("");setWardCode("");setError("");}}/>
+          <AddressDropdown label="Quận / Huyện" value={districtId} data={districts} disabled={busy||!provinceId} onChange={id=>{setDistrictId(id);setWardCode("");setError("");}}/>
+          <AddressDropdown label="Phường / Xã" value={wardCode} data={wards} disabled={busy||!districtId} onChange={id=>{setWardCode(id);setError("");}}/>
+          <input aria-label="Địa chỉ cụ thể" autoComplete="address-line1" value={form.addressLine1} onChange={e=>setForm(v=>({...v,addressLine1:e.target.value}))} placeholder="Số nhà, tên đường, thôn, xóm" disabled={busy}/>
+          <input aria-label="Địa chỉ bổ sung" autoComplete="address-line2" value={form.addressLine2} onChange={e=>setForm(v=>({...v,addressLine2:e.target.value}))} placeholder="Địa chỉ bổ sung (nếu có)" disabled={busy}/>
+          <textarea aria-label="Ghi chú giao hàng" rows={2} value={form.note} onChange={e=>setForm(v=>({...v,note:e.target.value}))} placeholder="Ghi chú giao hàng" disabled={busy}/>
+        </div>
         <div className="web-summary"><span>Tạm tính</span><strong>{money(subtotal)}</strong></div>
-        {quote?<><div className="web-summary"><span>Ưu đãi {quote.discountPercent}% {quote.isNewCustomer?"(khách mới)":""}</span><strong>-{money(quote.discountAmount)}</strong></div>
-        <div className="web-summary total"><span>Thanh toán</span><strong>{money(quote.finalAmount)}</strong></div></>:null}
         {error?<div className="web-cart-error">{error}</div>:null}
-        {settings?.checkoutEnabled?<button className="web-checkout-btn" disabled={busy||!items.length} onClick={()=>void checkout()}>{busy?"Đang xử lý...":"Tạo đơn hàng"}</button>:<p className="web-cart-note">Checkout hiện đang tắt trong Cài đặt website.</p>}
+        {settings?.checkoutEnabled?<button className="web-checkout-btn" disabled={busy||!hydrated||!items.length||!provinceId||!districtId||!wardCode} onClick={()=>void checkout()}>{busy?"Đang xử lý...":"Đặt hàng"}</button>:<p className="web-cart-note">Checkout hiện đang tắt trong Cài đặt website.</p>}
       </aside>
     </div>
   </main>
