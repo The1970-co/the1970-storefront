@@ -113,6 +113,9 @@ export default function CartPage(){
   const wards=useAddressList(provinceId && districtId ? `wards?provinceId=${encodeURIComponent(provinceId)}&districtId=${encodeURIComponent(districtId)}` : "", Boolean(settings?.cartEnabled));
   const [paymentMethod,setPaymentMethod]=useState<"COD"|"VIETQR">("COD");
   const [order,setOrder]=useState<any>(null);
+  const [paymentCheckError,setPaymentCheckError]=useState("");
+  const [paymentRetry,setPaymentRetry]=useState(false);
+  const [paymentAttempt,setPaymentAttempt]=useState(0);
   const codEnabled=settings?.codEnabled!==false;
   const qrEnabled=settings?.qrEnabled===true;
   useEffect(()=>{if(!codEnabled&&qrEnabled)setPaymentMethod("VIETQR");else if(!qrEnabled&&codEnabled)setPaymentMethod("COD");},[codEnabled,qrEnabled]);
@@ -179,8 +182,41 @@ export default function CartPage(){
         body:JSON.stringify({...form,province:province.name,district:district.name,ward:ward.name,provinceId,districtId,wardCode,market:"VN",paymentMethod,items:items.map(x=>({variantId:x.variantId,qty:x.qty}))})
       });
       const j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j?.message||"Không tạo được đơn.");
-      setOrder(j);try{if(j?.paymentMethod==="VIETQR"&&j.transfer)sessionStorage.setItem("the1970_web_qr_receipt",JSON.stringify(j));else sessionStorage.removeItem("the1970_web_qr_receipt");}catch{}localStorage.removeItem(CART_KEY);window.dispatchEvent(new Event("the1970-cart-updated"));setItems([]);
+      setOrder(j);try{if(j?.paymentMethod==="VIETQR"&&(j.transfer||j.payos))sessionStorage.setItem("the1970_web_qr_receipt",JSON.stringify(j));else sessionStorage.removeItem("the1970_web_qr_receipt");}catch{}localStorage.removeItem(CART_KEY);window.dispatchEvent(new Event("the1970-cart-updated"));setItems([]);
     }catch(e){setError(e instanceof Error?e.message:"Không tạo được đơn.")}finally{setBusy(false)}
+  }
+
+  const payosCode=order?.payos?.code;
+  const payosToken=order?.payos?.token;
+  const payosState=order?.payos?.state;
+  useEffect(()=>{
+    if(!payosCode||!payosToken||payosState==="PAID")return;
+    let stopped=false;let timer:ReturnType<typeof setTimeout>|undefined;
+    const controller=new AbortController();
+    async function check(){
+      try{
+        const r=await fetch(`${commerceBase}/payos/status`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:payosCode,token:payosToken}),cache:"no-store",signal:controller.signal});
+        const data=await r.json();if(!r.ok||!data?.state)throw new Error("status");
+        if(stopped)return;
+        setPaymentCheckError("");
+        setOrder((old:any)=>old?.payos?.code===payosCode&&(old.payos.state!=="PAID"||data.state==="PAID"||data.state==="REVIEW")?{...old,transfer:data.transfer||old.transfer,payos:{...old.payos,...data}}:old);
+        if(data.state==="PAID")return;
+      }catch{if(!stopped)setPaymentCheckError("Chưa kiểm tra được giao dịch. Hệ thống sẽ tự thử lại.");}
+      if(!stopped)timer=setTimeout(check,5000);
+    }
+    void check();
+    return()=>{stopped=true;controller.abort();if(timer)clearTimeout(timer);};
+  },[payosCode,payosToken,payosState,paymentAttempt]);
+  useEffect(()=>{if(order?.payos)try{sessionStorage.setItem("the1970_web_qr_receipt",JSON.stringify(order));}catch{}},[order]);
+  async function retryPayment(){
+    if(paymentRetry||!payosCode||!payosToken)return;
+    setPaymentRetry(true);setPaymentCheckError("");
+    try{
+      const r=await fetch(`${commerceBase}/payos/status`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:payosCode,token:payosToken,retry:true}),cache:"no-store"});
+      const data=await r.json();if(!r.ok||!data?.state)throw new Error("status");
+      setOrder((old:any)=>old?.payos?.code===payosCode&&(old.payos.state!=="PAID"||data.state==="PAID"||data.state==="REVIEW")?{...old,transfer:data.transfer||old.transfer,payos:{...old.payos,...data}}:old);
+    }catch{setPaymentCheckError("Chưa lấy được mã thanh toán. Không đặt lại đơn; vui lòng thử lại hoặc liên hệ shop.");}
+    finally{setPaymentRetry(false);setPaymentAttempt(v=>v+1);}
   }
 
   if(!order && settings && !settings.cartEnabled){
@@ -193,7 +229,15 @@ export default function CartPage(){
         <div className="web-cart-kicker">THE 1970</div>
         <h1>Đã tạo đơn {order.orderCode}</h1>
         <p>Tổng thanh toán: <strong>{money(order.finalAmount)}</strong></p>
-        {order.paymentMethod==="VIETQR" && order.transfer ? <section className="web-qr-payment">
+        {order.payos ? <section className="web-qr-payment" aria-live="polite">
+          {payosState==="PAID"?<><h2 style={{color:"#267343"}}>✓ Thanh toán thành công</h2><p>THE 1970 đã xác nhận nhận đủ {money(order.finalAmount)}. Đơn hàng đang được xử lý.</p></>:payosState==="REVIEW"||payosState==="CLOSED"||payosState==="PARTIAL"?<><h2>{payosState==="PARTIAL"?"Đã nhận một phần thanh toán":payosState==="CLOSED"?"Yêu cầu thanh toán đã đóng hoặc hết hạn":"Cần kiểm tra thanh toán"}</h2><p>Đã ghi nhận qua payOS: {money(Number(order.payos.amountPaid||0))}. Vui lòng liên hệ shop để xác nhận, không chuyển khoản thêm khi chưa được hướng dẫn.</p></>:<>
+            <h2>Đang chờ thanh toán</h2>
+            {order.transfer?.qrUrl?<><img src={order.transfer.qrUrl} alt="Mã VietQR payOS" width={240} height={240}/><dl><dt>Chủ tài khoản</dt><dd>{order.transfer.accountName}</dd><dt>Số tài khoản</dt><dd>{order.transfer.accountNumber}</dd><dt>Số tiền</dt><dd>{money(order.transfer.amount)}</dd><dt>Nội dung</dt><dd>{order.transfer.transferNote}</dd></dl></>:null}
+            {order.payos.checkoutUrl?<a href={order.payos.checkoutUrl}>Mở trang thanh toán payOS</a>:<><p>Chưa lấy được QR. Đơn đã được lưu, không cần đặt lại.</p><button type="button" className="web-checkout-btn" disabled={paymentRetry} onClick={()=>void retryPayment()}>{paymentRetry?"Đang xử lý…":"Thử lấy mã thanh toán"}</button></>}
+            <p className="web-cart-note">Website tự kiểm tra giao dịch. Vui lòng giữ trang này sau khi chuyển khoản.</p>
+          </>}
+          {payosState!=="PAID"&&paymentCheckError?<p className="web-cart-note">{paymentCheckError}</p>:null}
+        </section>:order.paymentMethod==="VIETQR" && order.transfer ? <section className="web-qr-payment">
           <h2>Quét mã để chuyển khoản</h2>
           <img src={order.transfer.qrUrl} alt="Mã VietQR chuyển khoản" width={240} height={240} referrerPolicy="no-referrer"/>
           <dl><dt>Ngân hàng</dt><dd>{order.transfer.bankName}</dd><dt>Chủ tài khoản</dt><dd>{order.transfer.accountName}</dd><dt>Số tài khoản</dt><dd>{order.transfer.accountNumber}</dd><dt>Số tiền</dt><dd>{money(order.transfer.amount)}</dd><dt>Nội dung</dt><dd>{order.transfer.transferNote}</dd></dl>

@@ -54,13 +54,22 @@ export async function GET(request: NextRequest, { params }: Context) {
 
 export async function POST(request: NextRequest, { params }: Context) {
   if (!safeOrigin(request)) return fail("Yêu cầu không hợp lệ.",403);
-  if ((await params).path.join("/") !== "orders") return fail("Không tìm thấy API.", 404);
+  const path = (await params).path.join("/");
+  if (path !== "orders" && path !== "payos/status") return fail("Không tìm thấy API.", 404);
   const raw = await request.text();
   if (raw.length > 128 * 1024) return fail("Dữ liệu đơn hàng quá lớn.", 413);
   try {
     const value = JSON.parse(raw);
     if (!value || typeof value !== "object" || Array.isArray(value)) return fail("Dữ liệu đơn hàng không hợp lệ.", 400);
   } catch { return fail("Dữ liệu đơn hàng không hợp lệ.", 400); }
+  if (path === "payos/status") {
+    // Receipt token authorizes only its own payment; never forward customer cookies here.
+    if (raw.length > 1024) return fail("Dữ liệu không hợp lệ.",400);
+    try {
+      const r=await fetch(`${CORE_API}/storefront/commerce/payos/status`,{method:"POST",headers:{"Content-Type":"application/json"},body:raw,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000)});
+      return relay(r);
+    } catch { return fail("Chưa kiểm tra được thanh toán. Vui lòng thử lại.",502); }
+  }
   const jar=await cookies();
   if(jar.get(customerCookieNames.ACCESS)||jar.get(customerCookieNames.REFRESH)) {
     // Do not silently create a guest order if the signed-in session is invalid.
