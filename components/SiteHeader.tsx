@@ -864,9 +864,12 @@ export default function SiteHeader() {
           <div className="site-header-actions">
             <Link href="/collections/all">TÌM KIẾM</Link>
             <span className="site-lang">ENG</span>
+            <Link href="/account" aria-label="Tài khoản" title="Tài khoản" className="site-account" onClick={closeMenu} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0,minHeight:44}}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg>
+            </Link>
             {websiteSettings.cartEnabled ? (
-              <Link className="site-bag" href="/cart" onClick={closeMenu}>
-                GIỎ HÀNG
+              <Link className="site-bag" aria-label="Giỏ hàng" href="/cart" onClick={closeMenu}>
+                {isMobile ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-label="Giỏ hàng"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg> : "GIỎ HÀNG"}
                 {cartCount > 0 ? <span>{cartCount}</span> : null}
               </Link>
             ) : null}

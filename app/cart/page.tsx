@@ -17,6 +17,7 @@ type Settings={
 };
 
 const CART_KEY="the1970_cart";
+const ADDRESS_DRAFT_KEY="the1970_checkout_address_v1";
 const commerceBase="/api/storefront/commerce";
 const money=(v:number)=>new Intl.NumberFormat("vi-VN").format(v)+"đ";
 
@@ -63,13 +64,25 @@ function AddressDropdown({label,value,data,disabled,onChange}:{label:string;valu
   useEffect(()=>{if(disabled||data.loading||data.error){setOpen(false);setQuery("");}},[disabled,data.loading,data.error]);
   useEffect(()=>{
     if(!open)return;
-    search.current?.focus();
-    const close=(event:PointerEvent)=>{if(!wrap.current?.contains(event.target as Node))setOpen(false);};
-    document.addEventListener("pointerdown",close);
-    return ()=>document.removeEventListener("pointerdown",close);
+    // iOS Safari may blur the search field before delivering a tap's click.
+    // Do not close on blur, or the option disappears before it can be selected.
+    if(window.matchMedia("(pointer: fine)").matches)search.current?.focus();
+    const closeOutside=(event:Event)=>{
+      const target=event.target;
+      if(target instanceof Node&&!wrap.current?.contains(target))setOpen(false);
+    };
+    const closeOnFocusOutside=(event:FocusEvent)=>{
+      if(event.target!==document.body&&event.target!==document.documentElement)closeOutside(event);
+    };
+    document.addEventListener("pointerdown",closeOutside);
+    document.addEventListener("focusin",closeOnFocusOutside);
+    return ()=>{
+      document.removeEventListener("pointerdown",closeOutside);
+      document.removeEventListener("focusin",closeOnFocusOutside);
+    };
   },[open]);
-  function choose(id:string){onChange(id);setOpen(false);setQuery("");trigger.current?.focus();}
-  return <div className="web-address-dropdown" ref={wrap} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setOpen(false);}} onKeyDown={e=>{if(e.key==="Escape"&&open){e.stopPropagation();setOpen(false);trigger.current?.focus();}}}>
+  function choose(id:string){onChange(id);setOpen(false);setQuery("");trigger.current?.focus({preventScroll:true});}
+  return <div className="web-address-dropdown" ref={wrap} onKeyDown={e=>{if(e.key==="Escape"&&open){e.stopPropagation();setOpen(false);trigger.current?.focus();}}}>
     <button ref={trigger} type="button" className="web-address-trigger" aria-label={label} aria-expanded={open} disabled={disabled||data.loading||!!data.error||!data.rows.length} onClick={()=>{setQuery("");setOpen(v=>!v);}}>
       <span className={selected?"":"web-address-placeholder"}>{selected?.name||(data.loading?"Đang tải…":`Chọn ${label.toLowerCase()}`)}</span><span aria-hidden="true">▾</span>
     </button>
@@ -90,6 +103,7 @@ export default function CartPage(){
   const [settingsError,setSettingsError]=useState("");
   const [settingsAttempt,setSettingsAttempt]=useState(0);
   const [form,setForm]=useState({fullName:"",phone:"",email:"",addressLine1:"",addressLine2:"",note:""});
+  const [accountName,setAccountName]=useState("");
   const [hydrated,setHydrated]=useState(false);
   const [provinceId,setProvinceId]=useState("");
   const [districtId,setDistrictId]=useState("");
@@ -107,8 +121,25 @@ export default function CartPage(){
 
   useEffect(()=>{
     try{const x=JSON.parse(localStorage.getItem(CART_KEY)||"[]");setItems(Array.isArray(x)?x:[]);if(!x.length){const saved=sessionStorage.getItem("the1970_web_qr_receipt");if(saved)setOrder(JSON.parse(saved));}}catch{}
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(ADDRESS_DRAFT_KEY)||"null");
+      if(saved&&typeof saved.provinceId==="string"){
+        setProvinceId(saved.provinceId);
+        setDistrictId(saved.provinceId&&typeof saved.districtId==="string"?saved.districtId:"");
+        setWardCode(saved.provinceId&&saved.districtId&&typeof saved.wardCode==="string"?saved.wardCode:"");
+      }
+    }catch{}
     setHydrated(true);
   },[]);
+
+  useEffect(()=>{const controller=new AbortController();void fetch("/api/customer/me",{cache:"no-store",signal:controller.signal}).then(async r=>{if(!r.ok)return;const u=await r.json();if(controller.signal.aborted||!u?.id)return;setAccountName(String(u.fullName||u.phone||""));setForm(v=>({...v,fullName:v.fullName||u.fullName||"",phone:v.phone||u.phone||"",email:v.email||u.email||""}));}).catch(()=>{});return()=>controller.abort();},[]);
+  useEffect(()=>{
+    if(!hydrated)return;
+    try{
+      if(order||!items.length||!provinceId)sessionStorage.removeItem(ADDRESS_DRAFT_KEY);
+      else sessionStorage.setItem(ADDRESS_DRAFT_KEY,JSON.stringify({provinceId,districtId,wardCode}));
+    }catch{}
+  },[hydrated,order,items.length,provinceId,districtId,wardCode]);
 
   useEffect(()=>{
     const controller=new AbortController();
@@ -168,6 +199,7 @@ export default function CartPage(){
           <dl><dt>Ngân hàng</dt><dd>{order.transfer.bankName}</dd><dt>Chủ tài khoản</dt><dd>{order.transfer.accountName}</dd><dt>Số tài khoản</dt><dd>{order.transfer.accountNumber}</dd><dt>Số tiền</dt><dd>{money(order.transfer.amount)}</dd><dt>Nội dung</dt><dd>{order.transfer.transferNote}</dd></dl>
           <p className="web-cart-note">Đơn đang chờ xác nhận thanh toán. Nếu không quét được mã, chuyển khoản theo thông tin trên. Giữ lại mã đơn; shop sẽ xác nhận sau khi nhận đủ tiền.</p>
         </section>:<p>Thanh toán khi nhận hàng (COD).</p>}
+        {accountName?<p><Link href="/account/orders">Xem lịch sử đơn hàng</Link></p>:null}
         <h2>Nhắn tin cho shop</h2>
         <div className="web-message-buttons">
           {order.messengerUrl?<a href={order.messengerUrl} target="_blank" rel="noreferrer">Messenger</a>:null}
@@ -194,12 +226,13 @@ export default function CartPage(){
 
       <aside className="web-checkout">
         <h2>Thông tin nhận hàng</h2>
+        <p className="web-cart-note">{accountName?<>Đặt hàng với tài khoản <strong>{accountName}</strong> · <Link href="/account">Tài khoản</Link></>:<>Đã có tài khoản? <Link href="/account/login?next=cart">Đăng nhập</Link> để lưu đơn vào lịch sử mua hàng.</>}</p>
         <div className="web-address-fields">
           <input aria-label="Họ và tên" autoComplete="name" value={form.fullName} onChange={e=>setForm(v=>({...v,fullName:e.target.value}))} placeholder="Họ và tên" disabled={busy}/>
           <input aria-label="Số điện thoại" type="tel" autoComplete="tel" value={form.phone} onChange={e=>setForm(v=>({...v,phone:e.target.value}))} placeholder="Số điện thoại" disabled={busy}/>
           <input aria-label="Email" type="email" autoComplete="email" value={form.email} onChange={e=>setForm(v=>({...v,email:e.target.value}))} placeholder="Email (không bắt buộc)" disabled={busy}/>
-          <AddressDropdown label="Tỉnh / Thành phố" value={provinceId} data={provinces} disabled={busy} onChange={id=>{setProvinceId(id);setDistrictId("");setWardCode("");setError("");}}/>
-          <AddressDropdown label="Quận / Huyện" value={districtId} data={districts} disabled={busy||!provinceId} onChange={id=>{setDistrictId(id);setWardCode("");setError("");}}/>
+          <AddressDropdown label="Tỉnh / Thành phố" value={provinceId} data={provinces} disabled={busy} onChange={id=>{if(id===provinceId)return;setProvinceId(id);setDistrictId("");setWardCode("");setError("");}}/>
+          <AddressDropdown label="Quận / Huyện" value={districtId} data={districts} disabled={busy||!provinceId} onChange={id=>{if(id===districtId)return;setDistrictId(id);setWardCode("");setError("");}}/>
           <AddressDropdown label="Phường / Xã" value={wardCode} data={wards} disabled={busy||!districtId} onChange={id=>{setWardCode(id);setError("");}}/>
           <input aria-label="Địa chỉ cụ thể" autoComplete="address-line1" value={form.addressLine1} onChange={e=>setForm(v=>({...v,addressLine1:e.target.value}))} placeholder="Số nhà, tên đường, thôn, xóm" disabled={busy}/>
           <input aria-label="Địa chỉ bổ sung" autoComplete="address-line2" value={form.addressLine2} onChange={e=>setForm(v=>({...v,addressLine2:e.target.value}))} placeholder="Địa chỉ bổ sung (nếu có)" disabled={busy}/>

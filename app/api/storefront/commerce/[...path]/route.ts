@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { customerCoreFetch, customerCookieNames, safeOrigin, relay } from "@/lib/customer-bff";
 
 // Same upstream configuration as /api/storefront/settings. Never expose credentials.
 const CORE_API = (process.env.CORE_API_URL || process.env.NEXT_PUBLIC_CORE_API_URL ||
@@ -51,6 +53,7 @@ export async function GET(request: NextRequest, { params }: Context) {
 }
 
 export async function POST(request: NextRequest, { params }: Context) {
+  if (!safeOrigin(request)) return fail("Yêu cầu không hợp lệ.",403);
   if ((await params).path.join("/") !== "orders") return fail("Không tìm thấy API.", 404);
   const raw = await request.text();
   if (raw.length > 128 * 1024) return fail("Dữ liệu đơn hàng quá lớn.", 413);
@@ -58,5 +61,14 @@ export async function POST(request: NextRequest, { params }: Context) {
     const value = JSON.parse(raw);
     if (!value || typeof value !== "object" || Array.isArray(value)) return fail("Dữ liệu đơn hàng không hợp lệ.", 400);
   } catch { return fail("Dữ liệu đơn hàng không hợp lệ.", 400); }
+  const jar=await cookies();
+  if(jar.get(customerCookieNames.ACCESS)||jar.get(customerCookieNames.REFRESH)) {
+    // Do not silently create a guest order if the signed-in session is invalid.
+    const me=await customerCoreFetch("/storefront/auth/me");
+    if(!me.ok)return fail(me.status===401?"Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại hoặc đặt hàng với tư cách khách.":"Chưa kiểm tra được tài khoản. Vui lòng thử lại.",me.status);
+    const r=await customerCoreFetch("/storefront/commerce/orders/account",{method:"POST",body:raw,signal:AbortSignal.timeout(55000)});
+    if(r.status>=500)return fail("Chưa xác nhận được kết quả đặt hàng. Liên hệ shop trước khi đặt lại.",r.status);
+    return relay(r);
+  }
   return forward("orders", "POST", raw);
 }
