@@ -16,7 +16,7 @@ type Settings={
 };
 
 const CART_KEY="the1970_cart";
-const base=()=> (process.env.NEXT_PUBLIC_CORE_API_URL||"http://localhost:3001").replace(/\/$/,"");
+const commerceBase="/api/storefront/commerce";
 const money=(v:number)=>new Intl.NumberFormat("vi-VN").format(v)+"đ";
 
 type AddressOption={id:string;name:string};
@@ -33,7 +33,7 @@ function useAddressList(path:string, enabled:boolean){
     setState({path,rows:[],loading:true,error:""});
     void (async()=>{
       try{
-        const r=await fetch(`${base()}/storefront/commerce/addresses/${path}`,{signal:controller.signal});
+        const r=await fetch(`${commerceBase}/addresses/${path}`,{signal:controller.signal});
         const data=await r.json().catch(()=>null);
         if(!r.ok||!Array.isArray(data))throw new Error("address");
         const rows:AddressOption[]=data.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string");
@@ -85,6 +85,9 @@ function AddressDropdown({label,value,data,disabled,onChange}:{label:string;valu
 export default function CartPage(){
   const [items,setItems]=useState<CartItem[]>([]);
   const [settings,setSettings]=useState<Settings|null>(null);
+  const [settingsLoading,setSettingsLoading]=useState(true);
+  const [settingsError,setSettingsError]=useState("");
+  const [settingsAttempt,setSettingsAttempt]=useState(0);
   const [form,setForm]=useState({fullName:"",phone:"",email:"",addressLine1:"",addressLine2:"",note:""});
   const [hydrated,setHydrated]=useState(false);
   const [provinceId,setProvinceId]=useState("");
@@ -100,8 +103,26 @@ export default function CartPage(){
   useEffect(()=>{
     try{const x=JSON.parse(localStorage.getItem(CART_KEY)||"[]");setItems(Array.isArray(x)?x:[])}catch{}
     setHydrated(true);
-    void fetch(`${base()}/storefront/settings?market=VN`).then(r=>{if(!r.ok)throw new Error("settings");return r.json()}).then(setSettings).catch(()=>setError("Chưa tải được cài đặt giỏ hàng. Vui lòng tải lại trang."));
   },[]);
+
+  useEffect(()=>{
+    const controller=new AbortController();
+    setSettingsLoading(true);setSettingsError("");setSettings(null);
+    void (async()=>{
+      try {
+        const r=await fetch("/api/storefront/settings?market=VN",{cache:"no-store",signal:controller.signal});
+        const j=await r.json().catch(()=>null);
+        const data=j?.data??j;
+        if(!r.ok || typeof data?.cartEnabled!=="boolean" || typeof data?.checkoutEnabled!=="boolean")throw new Error(`HTTP ${r.status}`);
+        if(!controller.signal.aborted)setSettings(data);
+      }catch{
+        if(!controller.signal.aborted)setSettingsError("Chưa kết nối được máy chủ để tải cài đặt giỏ hàng.");
+      }finally{
+        if(!controller.signal.aborted)setSettingsLoading(false);
+      }
+    })();
+    return ()=>controller.abort();
+  },[settingsAttempt]);
 
   useEffect(()=>{if(!hydrated)return;localStorage.setItem(CART_KEY,JSON.stringify(items));window.dispatchEvent(new Event("the1970-cart-updated"))},[items,hydrated]);
 
@@ -116,7 +137,7 @@ export default function CartPage(){
     if(!province || !district || !ward) return setError("Vui lòng chọn đủ tỉnh / thành, quận / huyện và phường / xã.");
     try{
       setBusy(true);setError("");
-      const r=await fetch(`${base()}/storefront/commerce/orders`,{
+      const r=await fetch(`${commerceBase}/orders`,{
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({...form,province:province.name,district:district.name,ward:ward.name,provinceId,districtId,wardCode,market:"VN",items:items.map(x=>({variantId:x.variantId,qty:x.qty}))})
       });
@@ -173,7 +194,7 @@ export default function CartPage(){
         </div>
         <div className="web-summary"><span>Tạm tính</span><strong>{money(subtotal)}</strong></div>
         {error?<div className="web-cart-error">{error}</div>:null}
-        {settings?.checkoutEnabled?<button className="web-checkout-btn" disabled={busy||!hydrated||!items.length||!provinceId||!districtId||!wardCode} onClick={()=>void checkout()}>{busy?"Đang xử lý...":"Đặt hàng"}</button>:<p className="web-cart-note">Checkout hiện đang tắt trong Cài đặt website.</p>}
+        {settingsLoading?<p className="web-cart-note" role="status">Đang tải cài đặt giỏ hàng…</p>:settingsError?<div className="web-cart-error" role="alert">{settingsError} <button type="button" onClick={()=>setSettingsAttempt(v=>v+1)}>Thử lại</button></div>:settings?.checkoutEnabled?<button className="web-checkout-btn" disabled={busy||!hydrated||!items.length||!provinceId||!districtId||!wardCode} onClick={()=>void checkout()}>{busy?"Đang xử lý...":"Đặt hàng"}</button>:settings?.checkoutEnabled===false?<p className="web-cart-note">Checkout hiện đang tắt trong Cài đặt website.</p>:null}
       </aside>
     </div>
   </main>
