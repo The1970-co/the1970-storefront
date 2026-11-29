@@ -13,6 +13,7 @@ type Settings={
   cartEnabled:boolean;checkoutEnabled:boolean;newCustomerDiscountEnabled:boolean;
   newCustomerDiscountPercent:number;messengerEnabled:boolean;messengerUrl?:string|null;
   zaloEnabled:boolean;zaloUrl?:string|null;
+  codEnabled?:boolean;qrEnabled?:boolean;
 };
 
 const CART_KEY="the1970_cart";
@@ -96,12 +97,16 @@ export default function CartPage(){
   const provinces=useAddressList("provinces", Boolean(settings?.cartEnabled));
   const districts=useAddressList(provinceId ? `districts?provinceId=${encodeURIComponent(provinceId)}` : "", Boolean(settings?.cartEnabled));
   const wards=useAddressList(provinceId && districtId ? `wards?provinceId=${encodeURIComponent(provinceId)}&districtId=${encodeURIComponent(districtId)}` : "", Boolean(settings?.cartEnabled));
+  const [paymentMethod,setPaymentMethod]=useState<"COD"|"VIETQR">("COD");
   const [order,setOrder]=useState<any>(null);
+  const codEnabled=settings?.codEnabled!==false;
+  const qrEnabled=settings?.qrEnabled===true;
+  useEffect(()=>{if(!codEnabled&&qrEnabled)setPaymentMethod("VIETQR");else if(!qrEnabled&&codEnabled)setPaymentMethod("COD");},[codEnabled,qrEnabled]);
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
 
   useEffect(()=>{
-    try{const x=JSON.parse(localStorage.getItem(CART_KEY)||"[]");setItems(Array.isArray(x)?x:[])}catch{}
+    try{const x=JSON.parse(localStorage.getItem(CART_KEY)||"[]");setItems(Array.isArray(x)?x:[]);if(!x.length){const saved=sessionStorage.getItem("the1970_web_qr_receipt");if(saved)setOrder(JSON.parse(saved));}}catch{}
     setHydrated(true);
   },[]);
 
@@ -130,6 +135,7 @@ export default function CartPage(){
 
   async function checkout(){
     if(busy || !settings?.cartEnabled || !settings.checkoutEnabled || !items.length) return;
+    if((paymentMethod==="COD"&&!codEnabled)||(paymentMethod==="VIETQR"&&!qrEnabled)) return setError("Chưa có phương thức thanh toán phù hợp.");
     if(!form.fullName.trim() || !form.phone.trim() || !form.addressLine1.trim()) return setError("Vui lòng nhập họ tên, số điện thoại và địa chỉ nhận hàng.");
     const province=provinces.rows.find(x=>x.id===provinceId);
     const district=districts.rows.find(x=>x.id===districtId);
@@ -139,14 +145,14 @@ export default function CartPage(){
       setBusy(true);setError("");
       const r=await fetch(`${commerceBase}/orders`,{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({...form,province:province.name,district:district.name,ward:ward.name,provinceId,districtId,wardCode,market:"VN",items:items.map(x=>({variantId:x.variantId,qty:x.qty}))})
+        body:JSON.stringify({...form,province:province.name,district:district.name,ward:ward.name,provinceId,districtId,wardCode,market:"VN",paymentMethod,items:items.map(x=>({variantId:x.variantId,qty:x.qty}))})
       });
       const j=await r.json().catch(()=>null);if(!r.ok)throw new Error(j?.message||"Không tạo được đơn.");
-      setOrder(j);localStorage.removeItem(CART_KEY);window.dispatchEvent(new Event("the1970-cart-updated"));setItems([]);
+      setOrder(j);try{if(j?.paymentMethod==="VIETQR"&&j.transfer)sessionStorage.setItem("the1970_web_qr_receipt",JSON.stringify(j));else sessionStorage.removeItem("the1970_web_qr_receipt");}catch{}localStorage.removeItem(CART_KEY);window.dispatchEvent(new Event("the1970-cart-updated"));setItems([]);
     }catch(e){setError(e instanceof Error?e.message:"Không tạo được đơn.")}finally{setBusy(false)}
   }
 
-  if(settings && !settings.cartEnabled){
+  if(!order && settings && !settings.cartEnabled){
     return <main className="web-cart-shell"><h1>Giỏ hàng đang tắt</h1><Link href="/">Quay lại trang chủ</Link></main>
   }
 
@@ -156,11 +162,18 @@ export default function CartPage(){
         <div className="web-cart-kicker">THE 1970</div>
         <h1>Đã tạo đơn {order.orderCode}</h1>
         <p>Tổng thanh toán: <strong>{money(order.finalAmount)}</strong></p>
+        {order.paymentMethod==="VIETQR" && order.transfer ? <section className="web-qr-payment">
+          <h2>Quét mã để chuyển khoản</h2>
+          <img src={order.transfer.qrUrl} alt="Mã VietQR chuyển khoản" width={240} height={240} referrerPolicy="no-referrer"/>
+          <dl><dt>Ngân hàng</dt><dd>{order.transfer.bankName}</dd><dt>Chủ tài khoản</dt><dd>{order.transfer.accountName}</dd><dt>Số tài khoản</dt><dd>{order.transfer.accountNumber}</dd><dt>Số tiền</dt><dd>{money(order.transfer.amount)}</dd><dt>Nội dung</dt><dd>{order.transfer.transferNote}</dd></dl>
+          <p className="web-cart-note">Đơn đang chờ xác nhận thanh toán. Nếu không quét được mã, chuyển khoản theo thông tin trên. Giữ lại mã đơn; shop sẽ xác nhận sau khi nhận đủ tiền.</p>
+        </section>:<p>Thanh toán khi nhận hàng (COD).</p>}
         <h2>Nhắn tin cho shop</h2>
         <div className="web-message-buttons">
           {order.messengerUrl?<a href={order.messengerUrl} target="_blank" rel="noreferrer">Messenger</a>:null}
           {order.zaloUrl?<a href={order.zaloUrl} target="_blank" rel="noreferrer">Zalo</a>:null}
         </div>
+        <Link href="/" className="web-checkout-btn" onClick={()=>{try{sessionStorage.removeItem("the1970_web_qr_receipt");}catch{}}}>Tiếp tục mua sắm</Link>
         <p className="web-cart-note">Thiết bị của khách cần đăng nhập Messenger/Zalo để tiếp tục cuộc trò chuyện.</p>
       </div>
     </main>
@@ -192,9 +205,15 @@ export default function CartPage(){
           <input aria-label="Địa chỉ bổ sung" autoComplete="address-line2" value={form.addressLine2} onChange={e=>setForm(v=>({...v,addressLine2:e.target.value}))} placeholder="Địa chỉ bổ sung (nếu có)" disabled={busy}/>
           <textarea aria-label="Ghi chú giao hàng" rows={2} value={form.note} onChange={e=>setForm(v=>({...v,note:e.target.value}))} placeholder="Ghi chú giao hàng" disabled={busy}/>
         </div>
+        {settings?.checkoutEnabled?<fieldset className="web-payment-methods" disabled={busy}>
+          <legend>Phương thức thanh toán</legend>
+          {codEnabled?<label><input type="radio" name="webPayment" checked={paymentMethod==="COD"} onChange={()=>setPaymentMethod("COD")}/><span><strong>Thanh toán khi nhận hàng (COD)</strong><small>Trả tiền khi nhận sản phẩm.</small></span></label>:null}
+          {qrEnabled?<label><input type="radio" name="webPayment" checked={paymentMethod==="VIETQR"} onChange={()=>setPaymentMethod("VIETQR")}/><span><strong>Chuyển khoản ngân hàng (VietQR)</strong><small>Nhận mã QR và thông tin chuyển khoản sau khi đặt hàng.</small></span></label>:null}
+          {!codEnabled&&!qrEnabled?<p>Chưa có phương thức thanh toán khả dụng. Vui lòng liên hệ shop.</p>:null}
+        </fieldset>:null}
         <div className="web-summary"><span>Tạm tính</span><strong>{money(subtotal)}</strong></div>
         {error?<div className="web-cart-error">{error}</div>:null}
-        {settingsLoading?<p className="web-cart-note" role="status">Đang tải cài đặt giỏ hàng…</p>:settingsError?<div className="web-cart-error" role="alert">{settingsError} <button type="button" onClick={()=>setSettingsAttempt(v=>v+1)}>Thử lại</button></div>:settings?.checkoutEnabled?<button className="web-checkout-btn" disabled={busy||!hydrated||!items.length||!provinceId||!districtId||!wardCode} onClick={()=>void checkout()}>{busy?"Đang xử lý...":"Đặt hàng"}</button>:settings?.checkoutEnabled===false?<p className="web-cart-note">Checkout hiện đang tắt trong Cài đặt website.</p>:null}
+        {settingsLoading?<p className="web-cart-note" role="status">Đang tải cài đặt giỏ hàng…</p>:settingsError?<div className="web-cart-error" role="alert">{settingsError} <button type="button" onClick={()=>setSettingsAttempt(v=>v+1)}>Thử lại</button></div>:settings?.checkoutEnabled?<button className="web-checkout-btn" disabled={busy||!hydrated||!items.length||!provinceId||!districtId||!wardCode||(paymentMethod==="COD"?!codEnabled:!qrEnabled)} onClick={()=>void checkout()}>{busy?"Đang xử lý...":paymentMethod==="VIETQR"?"Đặt hàng & nhận QR":"Đặt hàng"}</button>:settings?.checkoutEnabled===false?<p className="web-cart-note">Checkout hiện đang tắt trong Cài đặt website.</p>:null}
       </aside>
     </div>
   </main>
