@@ -555,17 +555,17 @@
 
 /* Global theme, intentionally shared across header, menu and editorial captions. */
 :root body { background-color: var(--the1970-surface) !important; }
-.site-shell-header .site-mega,
-.site-shell-header .site-mega-inner,
-.site-shell-header .site-mega-promo,
-.site-shell-header .site-mega-promo span {
+:is(.site-shell-header, .site-mobile-drawer) .site-mega,
+:is(.site-shell-header, .site-mobile-drawer) .site-mega-inner,
+:is(.site-shell-header, .site-mobile-drawer) .site-mega-promo,
+:is(.site-shell-header, .site-mobile-drawer) .site-mega-promo span {
   background-color: var(--site-header-bg);
   color: var(--site-header-text);
 }
-.site-shell-header .site-mega-heading a,
-.site-shell-header .site-mega-column h3,
-.site-shell-header .site-mega-column a { color: var(--site-header-text); }
-.site-shell-header .site-nav-link::after,
+:is(.site-shell-header, .site-mobile-drawer) .site-mega-heading a,
+:is(.site-shell-header, .site-mobile-drawer) .site-mega-column h3,
+:is(.site-shell-header, .site-mobile-drawer) .site-mega-column a { color: var(--site-header-text); }
+:is(.site-shell-header, .site-mobile-drawer) .site-nav-link::after,
 .site-shell-header .site-mobile-toggle span { background-color: var(--site-header-text); }
 
 /* Header row stays centred, but the absolute mega panel is positioned against
@@ -574,13 +574,13 @@
   .site-shell-header .site-header-row,
   .site-shell-header .site-mainnav,
   .site-shell-header .site-nav-item { position: static; }
-  .site-shell-header .site-mega {
+  :is(.site-shell-header, .site-mobile-drawer) .site-mega {
     inset-inline: 0;
     width: 100%;
     max-width: none;
     box-sizing: border-box;
   }
-  .site-shell-header .site-mega-inner { margin-inline: auto; }
+  :is(.site-shell-header, .site-mobile-drawer) .site-mega-inner { margin-inline: auto; }
 }
 @media (max-width: 900px) {
   .site-shell-header .site-mainnav { background-color: var(--site-header-bg); }
@@ -612,11 +612,7 @@
 
 /* Mobile navigation: one scroll container, no offscreen touch targets. */
 @media (max-width: 900px) {
-  html.site-mobile-menu-lock,
-  html.site-mobile-menu-lock body {
-    overflow: hidden !important;
-    overscroll-behavior: none;
-  }
+  html.site-mobile-menu-lock { overscroll-behavior: none; }
   .site-shell-header .site-header-row {
     grid-template-columns: minmax(68px, 1fr) minmax(0, 2.4fr) minmax(68px, 1fr);
     column-gap: 4px;
@@ -627,21 +623,58 @@
   .site-shell-header .site-brand-logo { max-width: 100% !important; max-height: 48px !important; }
   .site-shell-header .site-header-actions { min-width: 0; font-size: 10px; }
   .site-shell-header .site-bag { white-space: nowrap; min-height: 44px; }
-  .site-shell-header .site-mainnav { height: max(0px, calc(100vh - var(--mobile-menu-top, 87px))); max-height: none; }
-  @supports (height: 100dvh) {
-    .site-shell-header .site-mainnav { height: max(0px, calc(100dvh - var(--mobile-menu-top, 87px))); }
-  }
-  .site-shell-header .site-nav-link { min-height: 48px; font-size: 13px !important; touch-action: manipulation; }
-  .site-shell-header .site-nav-caret { flex-shrink: 0; }
-  .site-shell-header .site-mega-heading a,
-  .site-shell-header .site-mega-column a { display: flex; align-items: center; min-height: 40px; padding-block: 5px; margin-bottom: 0; }
-  .site-shell-header .site-mega-promos { gap: 10px; margin-top: 14px; }
-  .site-shell-header .site-mega-promo { min-height: 0; }
-  .site-shell-header .site-mega-promo img { height: auto; aspect-ratio: 4 / 5; object-fit: cover; transform: none; }
-  .site-shell-header .site-mega-promo span { height: auto; min-height: 31px; padding: 8px 4px; overflow-wrap: anywhere; }
+  :is(.site-shell-header, .site-mobile-drawer) .site-nav-link { min-height: 48px; font-size: 13px !important; touch-action: manipulation; }
+  :is(.site-shell-header, .site-mobile-drawer) .site-nav-caret { flex-shrink: 0; }
+  :is(.site-shell-header, .site-mobile-drawer) .site-mega-heading a,
+  :is(.site-shell-header, .site-mobile-drawer) .site-mega-column a { display: flex; align-items: center; min-height: 40px; padding-block: 5px; margin-bottom: 0; }
+  :is(.site-shell-header, .site-mobile-drawer) .site-mega-promos { gap: 10px; margin-top: 14px; }
+  :is(.site-shell-header, .site-mobile-drawer) .site-mega-promo { min-height: 0; }
+  :is(.site-shell-header, .site-mobile-drawer) .site-mega-promo img { height: auto; aspect-ratio: 4 / 5; object-fit: cover; transform: none; }
+  :is(.site-shell-header, .site-mobile-drawer) .site-mega-promo span { height: auto; min-height: 31px; padding: 8px 4px; overflow-wrap: anywhere; }
   .site-mega-overlay.is-visible { touch-action: none; }
 }
 @media (max-width: 360px) {
   .site-shell-header .site-header-row { grid-template-columns: minmax(64px, 1fr) minmax(0, 2fr) minmax(64px, 1fr); padding-inline: 8px; }
   .site-shell-header .site-header-actions { font-size: 9px; }
+}
+
+/* Mobile drawer v2: independent of grid sizing and the collection page height. */
+@media (max-width: 900px) {
+  .site-header-row > .site-mainnav { display: none !important; }
+  .site-mainnav.site-mobile-drawer {
+    position: fixed;
+    z-index: 1005;
+    top: var(--mobile-menu-top, 87px);
+    left: 0;
+    right: auto;
+    bottom: auto;
+    width: min(88vw, 390px);
+    height: var(--mobile-menu-height, calc(100vh - 87px));
+    min-height: 0;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    transform: none;
+    transition: none;
+    visibility: visible;
+    pointer-events: auto;
+    background: var(--site-header-bg);
+    color: var(--site-header-text);
+    font-family: Arial, Helvetica, sans-serif;
+  }
+  .site-mobile-drawer > * { flex: 0 0 auto; min-width: 0; }
+  .site-mobile-drawer .site-mega { height: auto; max-height: none; overflow: visible; }
+  .site-mobile-drawer .site-mega-promo:hover img { transform: none; }
+}
+@media (min-width: 901px) {
+  .site-mainnav.site-mobile-drawer { display: none !important; }
 }

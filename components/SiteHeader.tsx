@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type FocusEvent,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -520,29 +521,48 @@ export default function SiteHeader() {
     };
   }, []);
 
-  useEffect(() => {
+  // Mobile drawer is a sibling of the header (not a fixed grid item).
+  // Measure the visible viewport in CSS pixels, independent of page content.
+  useLayoutEffect(() => {
     if (!isMobile || !mobileOpen) return;
     const header = rootRef.current;
+    const drawer = navRef.current;
     const root = document.documentElement;
-    if (!header) return;
-    const updateTop = () => {
-      header.style.setProperty("--mobile-menu-top", `${Math.max(0, header.getBoundingClientRect().bottom)}px`);
+    if (!header || !drawer) return;
+    const viewport = window.visualViewport;
+    const updateBounds = () => {
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportHeight = viewport?.height || window.innerHeight;
+      const bottom = viewportTop + viewportHeight;
+      const top = Math.min(bottom, Math.max(viewportTop, header.getBoundingClientRect().bottom));
+      drawer.style.setProperty("--mobile-menu-top", `${top}px`);
+      drawer.style.setProperty("--mobile-menu-height", `${Math.max(0, bottom - top)}px`);
     };
-    updateTop();
-    if (navRef.current) navRef.current.scrollTop = 0;
+    // Do not change html/body overflow or position: iOS sticky header and viewport
+    // can jump when the collection page has little/no content.
+    const preventOutsideScroll = (event: TouchEvent | WheelEvent) => {
+      if (!drawer.contains(event.target as Node) && event.cancelable) event.preventDefault();
+    };
     root.classList.add("site-mobile-menu-lock");
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateTop);
+    updateBounds();
+    drawer.scrollTop = 0;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateBounds);
     observer?.observe(header);
-    window.addEventListener("resize", updateTop);
-    window.addEventListener("scroll", updateTop, { passive: true });
-    window.visualViewport?.addEventListener("resize", updateTop);
+    window.addEventListener("resize", updateBounds);
+    window.addEventListener("scroll", updateBounds, { passive: true });
+    viewport?.addEventListener("resize", updateBounds);
+    viewport?.addEventListener("scroll", updateBounds);
+    document.addEventListener("touchmove", preventOutsideScroll, { passive: false });
+    document.addEventListener("wheel", preventOutsideScroll, { passive: false });
     return () => {
       root.classList.remove("site-mobile-menu-lock");
       observer?.disconnect();
-      window.removeEventListener("resize", updateTop);
-      window.removeEventListener("scroll", updateTop);
-      window.visualViewport?.removeEventListener("resize", updateTop);
-      header.style.removeProperty("--mobile-menu-top");
+      window.removeEventListener("resize", updateBounds);
+      window.removeEventListener("scroll", updateBounds);
+      viewport?.removeEventListener("resize", updateBounds);
+      viewport?.removeEventListener("scroll", updateBounds);
+      document.removeEventListener("touchmove", preventOutsideScroll);
+      document.removeEventListener("wheel", preventOutsideScroll);
     };
   }, [isMobile, mobileOpen]);
 
@@ -560,7 +580,7 @@ export default function SiteHeader() {
 
     const onPointerDown = (event: PointerEvent) => {
       const node = rootRef.current;
-      if (node && !node.contains(event.target as Node)) {
+      if (node && !node.contains(event.target as Node) && !navRef.current?.contains(event.target as Node)) {
         setOpenId("");
         setMobileOpen(false);
       }
@@ -632,82 +652,12 @@ export default function SiteHeader() {
     scheduleClose();
   }
 
-  return (
-    <>
-      <header
-        ref={rootRef}
-        className={`site-shell-header${
-          navigation.settings.headerSticky ? " is-sticky" : ""
-        }`}
-        style={headerStyle}
-      >
-        {navigation.settings.announcementEnabled ? (
-          <div className="site-announcement">
-            {navigation.settings.announcementLink ? (
-              <Link href={navigation.settings.announcementLink}>
-                {navigation.settings.announcementTextVi}
-              </Link>
-            ) : (
-              <span>{navigation.settings.announcementTextVi}</span>
-            )}
-          </div>
-        ) : null}
-
-        <div className="site-header-row">
-          <button
-            className="site-mobile-toggle"
-            type="button"
-            aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
-            aria-expanded={mobileOpen}
-            aria-controls="site-main-navigation"
-            onClick={() => {
-              clearCloseTimer();
-              setOpenId("");
-              setMobileOpen(!mobileOpen);
-            }}
-          >
-            <span />
-            <span />
-          </button>
-
-          <Link
-            className="site-brand"
-            href="/"
-            aria-label="The 1970"
-            onClick={closeMenu}
-            style={{
-              justifyContent:
-                navigation.settings.headerLogoAlign === "CENTER"
-                  ? "center"
-                  : navigation.settings.headerLogoAlign === "RIGHT"
-                    ? "flex-end"
-                    : "flex-start",
-            }}
-          >
-            {navigation.settings.headerLogoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                className="site-brand-logo"
-                key={navigation.settings.headerLogoUrl}
-                src={navigation.settings.headerLogoUrl}
-                alt="The 1970"
-                style={{
-                  display: "block",
-                  width: `${navigation.settings.headerLogoWidth}px`,
-                  maxWidth: "100%",
-                  maxHeight: "64px",
-                  objectFit: "contain",
-                }}
-              />
-            ) : (
-              "THE 1970"
-            )}
-          </Link>
-
+  const navigationContent = (
           <nav
             id="site-main-navigation"
             ref={navRef}
-            className={`site-mainnav${mobileOpen ? " is-mobile-open" : ""}`}
+            className={isMobile ? "site-mainnav site-mobile-drawer is-mobile-open" : "site-mainnav"}
+            style={isMobile ? headerStyle : undefined}
             aria-label="Danh mục sản phẩm"
             aria-hidden={isMobile && !mobileOpen ? true : undefined}
             onBlur={onNavBlur}
@@ -835,6 +785,81 @@ export default function SiteHeader() {
               );
             })}
           </nav>
+  );
+
+  return (
+    <>
+      <header
+        ref={rootRef}
+        className={`site-shell-header${
+          navigation.settings.headerSticky ? " is-sticky" : ""
+        }`}
+        style={headerStyle}
+      >
+        {navigation.settings.announcementEnabled ? (
+          <div className="site-announcement">
+            {navigation.settings.announcementLink ? (
+              <Link href={navigation.settings.announcementLink}>
+                {navigation.settings.announcementTextVi}
+              </Link>
+            ) : (
+              <span>{navigation.settings.announcementTextVi}</span>
+            )}
+          </div>
+        ) : null}
+
+        <div className="site-header-row">
+          <button
+            className="site-mobile-toggle"
+            type="button"
+            aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
+            aria-expanded={mobileOpen}
+            aria-controls={mobileOpen ? "site-main-navigation" : undefined}
+            onClick={() => {
+              clearCloseTimer();
+              setOpenId("");
+              setMobileOpen(!mobileOpen);
+            }}
+          >
+            <span />
+            <span />
+          </button>
+
+          <Link
+            className="site-brand"
+            href="/"
+            aria-label="The 1970"
+            onClick={closeMenu}
+            style={{
+              justifyContent:
+                navigation.settings.headerLogoAlign === "CENTER"
+                  ? "center"
+                  : navigation.settings.headerLogoAlign === "RIGHT"
+                    ? "flex-end"
+                    : "flex-start",
+            }}
+          >
+            {navigation.settings.headerLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                className="site-brand-logo"
+                key={navigation.settings.headerLogoUrl}
+                src={navigation.settings.headerLogoUrl}
+                alt="The 1970"
+                style={{
+                  display: "block",
+                  width: `${navigation.settings.headerLogoWidth}px`,
+                  maxWidth: "100%",
+                  maxHeight: "64px",
+                  objectFit: "contain",
+                }}
+              />
+            ) : (
+              "THE 1970"
+            )}
+          </Link>
+
+          {!isMobile ? navigationContent : null}
 
           <div className="site-header-actions">
             <Link href="/collections/all">TÌM KIẾM</Link>
@@ -848,6 +873,8 @@ export default function SiteHeader() {
           </div>
         </div>
       </header>
+
+      {isMobile && mobileOpen ? navigationContent : null}
 
       <button
         className={`site-mega-overlay${(isMobile ? mobileOpen : openId) ? " is-visible" : ""}`}
