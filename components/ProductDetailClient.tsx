@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import ProductSpin360, {type Spin360} from "@/components/ProductSpin360";
+import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
 // Load the full PDP stylesheet wherever this component is mounted.
 import "../app/products/[slug]/product-detail.css";
 import { useEffect, useMemo, useState, useRef, type CSSProperties } from "react";
@@ -301,6 +301,12 @@ export default function ProductDetailClient({
               </div>
 
               {descriptionText ? <p className="ts-pdp-desc">{descriptionText}</p> : null}
+
+              {hasSpin360(product.spin360) ? (
+                <div style={{ margin: "0 0 18px", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                  <ProductSpin360 spin={product.spin360} name={product.name} label="Xem sản phẩm 360°" />
+                </div>
+              ) : null}
 
               {colors.length ? (
                 <section className="ts-pdp-option">
