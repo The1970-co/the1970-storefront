@@ -70,6 +70,7 @@ export default async function HomePage() {
       name: p.name,
       description: p.description,
       imageUrl: p.imageUrl,
+      spin360: p.spin360,
       category: p.category,
       price,
       color: firstColor,

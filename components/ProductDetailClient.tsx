@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ProductSpin360, {type Spin360} from "@/components/ProductSpin360";
 // Load the full PDP stylesheet wherever this component is mounted.
 import "../app/products/[slug]/product-detail.css";
 import { useEffect, useMemo, useState, useRef, type CSSProperties } from "react";
@@ -27,6 +28,7 @@ type Product = {
   category: string;
   featured?: boolean;
   variants: Variant[];
+  spin360?: Spin360 | null;
 };
 
 type CartItem = {
@@ -264,9 +266,10 @@ export default function ProductDetailClient({
             {(editorial ? images.slice(0,1) : images).map((image,index)=>(
               <figure className={`ts-pdp-image ts-pdp-image-${(index % 4)+1}${editorial && options.imageRatio === "NATURAL" ? " pdp-hero-natural" : ""}`} key={`${image.url}-${index}`}>
                 <DetailImage image={image} name={product.name} index={index} priority={index===0} hero={editorial}/>
+                {index===0 ? <div className="pdp-spin360-overlay"><ProductSpin360 spin={product.spin360} name={product.name}/></div> : null}
               </figure>
             ))}
-            {!images.length?<div className="ts-pdp-image-empty">Chưa có ảnh website</div>:null}
+            {!images.length?<div className="ts-pdp-image-empty">Chưa có ảnh website <ProductSpin360 spin={product.spin360} name={product.name}/></div>:null}
           </section>
 
           <aside className="ts-pdp-info">
@@ -477,11 +480,8 @@ export default function ProductDetailClient({
                 const available = item.variants.some((v) => v.stock > 0);
 
                 return (
-                  <Link
-                    href={`/products/${item.slug}`}
-                    className="ts-pdp-related-card"
-                    key={item.id}
-                  >
+                  <article className="ts-pdp-related-card spin360-related-card" key={item.id}>
+                    <Link href={`/products/${item.slug}`}>
                     <div className="ts-pdp-related-image">
                       {item.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -501,7 +501,9 @@ export default function ProductDetailClient({
                       </div>
                       <strong>{price ? money(price) : "Liên hệ"}</strong>
                     </div>
-                  </Link>
+                    </Link>
+                    <div className="spin360-related-trigger"><ProductSpin360 spin={item.spin360} name={item.name} compact/></div>
+                  </article>
                 );
               })}
             </div>

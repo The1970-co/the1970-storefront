@@ -1,3 +1,5 @@
+import type { Spin360 } from "@/components/ProductSpin360";
+
 export type MarketCode = 'VN' | 'INTL';
 export type StorefrontVariant = {
   id: string;
@@ -16,4 +18,5 @@ export type StorefrontProduct = {
   imageUrl?: string | null;
   category?: string | null;
   variants: StorefrontVariant[];
+  spin360?: Spin360 | null;
 };

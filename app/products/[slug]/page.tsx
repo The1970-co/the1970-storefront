@@ -50,6 +50,7 @@ function normalizeProduct(raw: AnyRecord) {
     description: String(raw?.description || raw?.descriptionVi || ""),
     imageUrl,
     images: orderedImages,
+    spin360: raw?.spin360 || null,
     category: String(raw?.category || ""),
     websiteCategorySlugs: Array.isArray(raw?.websiteCategorySlugs) ? raw.websiteCategorySlugs.map((value: unknown)=>String(value).trim()).filter(Boolean) as string[] : [],
     featured: raw?.featured === true,

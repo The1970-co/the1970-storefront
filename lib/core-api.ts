@@ -51,6 +51,7 @@ function publicProduct(
     name: String(raw.name || ""),
     description: raw.description || null,
     imageUrl: raw.imageUrl || null,
+    spin360: raw.spin360 || null,
     category: raw.category || null,
     websiteCategorySlugs: Array.isArray(raw.websiteCategorySlugs)
       ? raw.websiteCategorySlugs

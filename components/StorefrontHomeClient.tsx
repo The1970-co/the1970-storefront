@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { HomepageConfig, HomepageItem } from "@/lib/homepage-api";
 
@@ -14,6 +15,7 @@ export type HomeProduct = {
   price: number;
   color?: string;
   inStock: boolean;
+  spin360?: Spin360 | null;
 };
 
 function formatPrice(value: number) {
@@ -681,7 +683,7 @@ export default function StorefrontHomeClient({
                       </div>
                     </Link>
 
-                    <div className="product-actions">
+                    <div className={`product-actions${hasSpin360(p.spin360) ? " has-spin360" : ""}`}>
                       <button
                         type="button"
                         className="btn-quickview"
@@ -706,6 +708,7 @@ export default function StorefrontHomeClient({
                           Hết hàng
                         </button>
                       )}
+                      <ProductSpin360 spin={p.spin360} name={p.name} compact />
                     </div>
                   </div>
 
