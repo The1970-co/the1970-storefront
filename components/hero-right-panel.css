@@ -16,3 +16,21 @@ button.hp-block,a.hp-block{cursor:pointer}.hp-block:focus-visible,.hp-product:fo
 .hero-right-panel .hp-product .hp-product-name{padding-top:6px;}
 .hero-right-panel .hp-product-price,.hero-right-panel .hp-results-header a,.hero-right-panel .hp-more{font-family:var(--hp-subtitle-font);font-size:var(--hp-subtitle-size);font-weight:400;line-height:1.4;letter-spacing:normal;}
 @media(max-width:767px){.hero-right-panel{--mobile-mini-title-limit:20px;--mobile-mini-subtitle-limit:13px;}.hero-right-panel .hp-block-label,.hero-right-panel .hp-product-name,.hero-right-panel .hp-results-title{font-size:min(var(--hp-title-size),20px);}}
+
+/* Category captions in editorial mode use the mini-card SUBTITLE, not h4.
+   Match .editorial-mini-content span; preserve chosen panel text color/alignment. */
+.hero-right-panel.hp-editorial-labels .hp-block-label {
+  font-family: var(--hp-subtitle-font, Arial, sans-serif);
+  font-size: var(--hp-subtitle-size, 10px);
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+}
+@media (max-width: 767px) {
+  .hero-right-panel.hp-editorial-labels .hp-block-label {
+    font-size: min(var(--hp-subtitle-size, 10px), var(--mobile-mini-subtitle-limit, 13px));
+    line-height: 1.45;
+    letter-spacing: .1em;
+  }
+}
