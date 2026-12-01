@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import HeroRightPanel from "@/components/HeroRightPanel";
-import { normalizeHeroPanel, type HeroPanelConfig } from "@/lib/hero-panel";
+import { normalizeHeroPanel, type HeroPanelConfig, type HeroTypography } from "@/lib/hero-panel";
 import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { HomepageConfig, HomepageItem } from "@/lib/homepage-api";
@@ -69,6 +69,20 @@ function miniCaptionLineStyle(item: HomepageItem, key: "titleVi" | "subtitleVi")
     ...(size!=null&&size!==""&&Number.isFinite(n)?{fontSize: `min(${title?Math.max(12,Math.min(120,n)):Math.max(8,Math.min(40,n))}px, var(--mobile-mini-${title?"title":"subtitle"}-limit, ${title?120:40}px))`}:{}),
     ...(title&&style.titleFontWeight!=null&&Number.isFinite(Number(style.titleFontWeight))?{fontWeight:ts.titleFontWeight}:{}),
     ...(title&&style.titleLineHeight!=null&&Number.isFinite(Number(style.titleLineHeight))?{lineHeight:ts.titleLineHeight}:{}),
+  };
+}
+
+// Use the identical font resolver as the 4 editorial mini-cards, including pasted local font names.
+function editorialHeroTypography(item: HomepageItem): HeroTypography {
+  const title = miniCaptionLineStyle(item, "titleVi");
+  const subtitle = miniCaptionLineStyle(item, "subtitleVi");
+  return {
+    titleFamily: title.fontFamily || 'Georgia, "Times New Roman", serif',
+    titleSize: title.fontSize ?? 20,
+    titleWeight: title.fontWeight ?? 300,
+    titleLineHeight: title.lineHeight ?? 1.05,
+    subtitleFamily: subtitle.fontFamily || "Arial, sans-serif",
+    subtitleSize: subtitle.fontSize ?? 10,
   };
 }
 
@@ -293,6 +307,8 @@ export default function StorefrontHomeClient({
   const heroItem = heroBlock?.items?.[0] || null;
   const introItem = heroBlock?.items?.[1] || null;
   const miniItems = (heroBlock?.items || []).slice(2, 6);
+  const referenceCard = miniItems.find(item => Boolean(item.titleVi?.trim()));
+  const editorialTypography = referenceCard ? editorialHeroTypography(referenceCard) : undefined;
 
   const cardRowBlock =
     effectiveHomepage?.blocks?.find(
@@ -337,6 +353,7 @@ export default function StorefrontHomeClient({
             settings={fullBleedBlock?.settings || {}}
             panel={panel}
             panelTheme={panelTheme}
+            editorialTypography={editorialTypography}
             navigation={navigation}
             products={products}
           />
@@ -807,11 +824,11 @@ export default function StorefrontHomeClient({
 function FullBleedHero({
   item,
   settings,
-  panel, panelTheme, navigation, products,
+  panel, panelTheme, navigation, products, editorialTypography,
 }: {
   item: HomepageItem;
   settings: Record<string, any>;
-  panel: HeroPanelConfig; panelTheme:string; navigation:unknown; products:HomeProduct[];
+  panel: HeroPanelConfig; panelTheme:string; navigation:unknown; products:HomeProduct[]; editorialTypography?:HeroTypography;
 }) {
   const heightVh = Math.max(45, Math.min(100, Number(settings?.heightVh || 82)));
   const overlayOpacity = Math.max(
@@ -874,7 +891,7 @@ function FullBleedHero({
           </Link>
         ) : null}
       </div>
-      {hasPanel && <HeroRightPanel config={panel} theme={panelTheme} products={products} navigation={navigation} />}
+      {hasPanel && <HeroRightPanel config={panel} theme={panelTheme} products={products} navigation={navigation} editorialTypography={editorialTypography} />}
     </section>
   );
 }
