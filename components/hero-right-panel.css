@@ -34,3 +34,22 @@ button.hp-block,a.hp-block{cursor:pointer}.hp-block:focus-visible,.hp-product:fo
     letter-spacing: .1em;
   }
 }
+
+/* Mobile Hero: natural document flow, independent width and typography. */
+.hero-right-panel .hp-product-name { font-size:var(--hp-product-name-size,14px); line-height:1.25; }
+.hp-close-results { font:inherit; color:inherit; background:none; border:0; padding:4px 0; text-decoration:underline; cursor:pointer; }
+@media(max-width:767px){
+  .cms-fullbleed-hero.hero-panel-mobile { display:flex; flex-direction:column; height:auto!important; max-height:none!important; justify-content:flex-end; }
+  .cms-fullbleed-hero.hero-panel-mobile .cms-fullbleed-content { position:relative; inset:auto; transform:none; flex-shrink:0; box-sizing:border-box; }
+  .hero-right-panel.hp-mobile-enabled { position:relative; inset:auto; transform:none; width:var(--hp-mobile-width,96%); max-width:100%; height:auto; max-height:none; min-height:0; overflow:visible; overscroll-behavior:auto; align-self:center; margin:0 auto 12px; padding:var(--hp-mobile-padding,8px); --hp-gap:var(--hp-mobile-gap,8px)!important; }
+  .hero-right-panel.hp-mobile-enabled .hp-category-rows { width:var(--hp-mobile-category-width,80%); max-width:100%; margin-inline:auto; scroll-margin-top:150px; }
+  .hero-right-panel.hp-mobile-enabled .hp-block-label { font-size:var(--hp-mobile-label-size,11px); }
+  .hero-right-panel.hp-mobile-enabled.hp-editorial-labels .hp-block-label { font-size:var(--hp-mobile-label-size,11px); }
+  .hero-right-panel.hp-mobile-enabled .hp-results { width:100%; scroll-margin-top:150px; }
+  .hero-right-panel.hp-mobile-enabled .hp-results-header { flex-wrap:wrap; align-items:center; }
+  .hero-right-panel.hp-mobile-enabled .hp-results-title { font-size:var(--hp-mobile-results-title-size,14px); flex:1 1 45%; }
+  .hero-right-panel.hp-mobile-enabled .hp-product-name { font-size:var(--hp-mobile-product-name-size,12px); line-height:1.3; }
+  .hero-right-panel.hp-mobile-enabled .hp-masonry { column-fill:balance; }
+}
+
+.hero-right-panel .hp-block img { height:auto; }
