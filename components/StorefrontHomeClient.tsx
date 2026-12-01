@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import HeroRightPanel from "@/components/HeroRightPanel";
+import { normalizeHeroPanel, type HeroPanelConfig } from "@/lib/hero-panel";
 import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { HomepageConfig, HomepageItem } from "@/lib/homepage-api";
@@ -12,6 +14,8 @@ export type HomeProduct = {
   description?: string | null;
   imageUrl?: string | null;
   category?: string | null;
+  websiteCategorySlugs?: string[];
+  publishedAt?: string | null;
   price: number;
   color?: string;
   inStock: boolean;
@@ -183,11 +187,26 @@ function secondImage(item: HomepageItem | null | undefined) {
 export default function StorefrontHomeClient({
   products,
   homepage,
+  navigation,
 }: {
   products: HomeProduct[];
   homepage: HomepageConfig | null;
+  navigation?: unknown;
 }) {
   const [quick, setQuick] = useState<HomeProduct | null>(null);
+  const navSettings = (navigation as {settings?: {heroPanel?:unknown;siteBackgroundColor?:string}} | null)?.settings;
+  const [heroPreview,setHeroPreview] = useState<{panel:HeroPanelConfig;theme:string}|null>(null);
+  useEffect(()=>{
+    if(window.parent===window || new URLSearchParams(window.location.search).get("themePreview")!=="1")return;
+    const allowed=new Set(["https://operations.the1970.co"]);
+    if(["localhost","127.0.0.1"].includes(window.location.hostname))for(const protocol of ["http","https"])for(const host of ["localhost","127.0.0.1"])allowed.add(`${protocol}://${host}:3000`);
+    const receive=(event:MessageEvent)=>{if(event.source!==window.parent||!allowed.has(event.origin)||event.data?.type!=="THE1970_THEME_PREVIEW"||!event.data.heroPanel)return;setHeroPreview({panel:normalizeHeroPanel(event.data.heroPanel),theme:event.data.color});};
+    window.addEventListener("message",receive);for(const origin of allowed)window.parent.postMessage({type:"THE1970_THEME_PREVIEW_READY"},origin);
+    return()=>window.removeEventListener("message",receive);
+  },[]);
+  const panel=heroPreview?.panel || normalizeHeroPanel(navSettings?.heroPanel);
+  const panelTheme=heroPreview?.theme || navSettings?.siteBackgroundColor || "#F4EFE7";
+
   const [previewHomepage, setPreviewHomepage] =
     useState<HomepageConfig | null>(homepage);
 
@@ -316,6 +335,10 @@ export default function StorefrontHomeClient({
           <FullBleedHero
             item={fullBleedItem}
             settings={fullBleedBlock?.settings || {}}
+            panel={panel}
+            panelTheme={panelTheme}
+            navigation={navigation}
+            products={products}
           />
         ) : null}
 
@@ -784,9 +807,11 @@ export default function StorefrontHomeClient({
 function FullBleedHero({
   item,
   settings,
+  panel, panelTheme, navigation, products,
 }: {
   item: HomepageItem;
   settings: Record<string, any>;
+  panel: HeroPanelConfig; panelTheme:string; navigation:unknown; products:HomeProduct[];
 }) {
   const heightVh = Math.max(45, Math.min(100, Number(settings?.heightVh || 82)));
   const overlayOpacity = Math.max(
@@ -800,12 +825,15 @@ function FullBleedHero({
         ? "RIGHT"
         : "LEFT";
 
+  const hasPanel=panel.enabled && panel.blocks.some(b=>b.enabled);
   return (
     <section
-      className={`cms-fullbleed-hero align-${align.toLowerCase()}`}
+      className={`cms-fullbleed-hero align-${align.toLowerCase()}${hasPanel ? " hero-with-panel" : ""}${hasPanel && panel.mobileEnabled ? " hero-panel-mobile" : ""}`}
       style={{
         minHeight: `${heightVh}vh`,
         ["--fullbleed-overlay" as any]: overlayOpacity,
+        ["--hero-panel-width" as any]: `${panel.width}%`,
+        ["--hero-panel-inset" as any]: `${panel.inset}px`,
       }}
     >
       <div className="cms-fullbleed-media">
@@ -846,6 +874,7 @@ function FullBleedHero({
           </Link>
         ) : null}
       </div>
+      {hasPanel && <HeroRightPanel config={panel} theme={panelTheme} products={products} navigation={navigation} />}
     </section>
   );
 }

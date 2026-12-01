@@ -8,6 +8,7 @@ type AnyRecord = Record<string, any>;
 
 export type StorefrontProductWithCategories = StorefrontProduct & {
   websiteCategorySlugs: string[];
+  publishedAt?: string | null;
 };
 
 function n(value: unknown) {
@@ -53,6 +54,7 @@ function publicProduct(
     imageUrl: raw.imageUrl || null,
     spin360: raw.spin360 || null,
     category: raw.category || null,
+    publishedAt: typeof raw.publishedAt === "string" ? raw.publishedAt : null,
     websiteCategorySlugs: Array.isArray(raw.websiteCategorySlugs)
       ? raw.websiteCategorySlugs
           .map((value: unknown) => String(value || "").trim().toLowerCase())

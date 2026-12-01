@@ -1,3 +1,4 @@
+import { publicSeoRequest } from "@/lib/storefront-public-seo";
 import { headers } from "next/headers";
 import { getProducts } from "@/lib/core-api";
 import { marketFromHost } from "@/lib/market";
@@ -38,9 +39,10 @@ export default async function HomePage() {
       ? "VN"
       : detectedMarket.code;
 
-  const [raw, homepage] = await Promise.all([
+  const [raw, homepage, navigation] = await Promise.all([
     getProducts(catalogMarket),
     getHomepageConfig(homepageMarket),
+    publicSeoRequest(`/storefront/navigation?market=${encodeURIComponent(homepageMarket)}`).catch(() => null),
   ]);
 
   const products: HomeProduct[] = raw.map((p) => {
@@ -72,6 +74,8 @@ export default async function HomePage() {
       imageUrl: p.imageUrl,
       spin360: p.spin360,
       category: p.category,
+      websiteCategorySlugs: p.websiteCategorySlugs,
+      publishedAt: p.publishedAt,
       price,
       color: firstColor,
       inStock,
@@ -82,6 +86,7 @@ export default async function HomePage() {
     <StorefrontHomeClient
       products={products}
       homepage={homepage}
+      navigation={navigation}
     />
   );
 }
