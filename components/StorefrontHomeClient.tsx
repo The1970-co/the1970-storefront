@@ -4,17 +4,25 @@ import Link from "next/link";
 import HeroRightPanel from "@/components/HeroRightPanel";
 import { normalizeHeroPanel, type HeroPanelConfig, type HeroTypography } from "@/lib/hero-panel";
 import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { HomepageConfig, HomepageItem } from "@/lib/homepage-api";
 
-type HeroVideoFields = { enabled?: boolean;  videoLayout?: "wide" | "portrait1" | "portrait2" | "portrait3"; videoUrls?: string[]; videoMobile?: "first" | "all"; videoGap?: number; videoFit?: "cover" | "contain" };
+type HeroVideoFields = { enabled?: boolean;  videoLayout?: "wide" | "portrait1" | "portrait2" | "portrait3"; videoUrls?: string[]; videoMobile?: "first" | "all"; videoGap?: number; videoFit?: "cover" | "contain"; videoGroupWidth?: number; videoAlign?: "left" | "center" | "right"; videoSizing?: "natural" | "equal"; videoBackground?: "theme" | "transparent" | "custom"; videoBackgroundColor?: string; videoSoundDefault?: boolean; videoSoundControl?: boolean; videoAudioIndex?: number; videoVolume?: number };
 type HeroVideoItem = HomepageItem & HeroVideoFields;
 function heroVideoConfig(item: HomepageItem) {
   const v = item as HeroVideoItem;
   const layout = v.videoLayout === "portrait1" || v.videoLayout === "portrait2" || v.videoLayout === "portrait3" ? v.videoLayout : "wide";
   const count = layout === "portrait3" ? 3 : layout === "portrait2" ? 2 : 1;
   const urls = Array.from({ length: 3 }, (_, i) => typeof v.videoUrls?.[i] === "string" ? v.videoUrls[i] : i === 0 ? item.videoUrl || "" : "");
-  return {layout, count, urls, mobile: v.videoMobile === "all" ? "all" : "first", gap: Math.max(0, Math.min(24, Number(v.videoGap) || 0)), fit: v.videoFit === "contain" ? "contain" : "cover"};
+  return {layout, count, urls, mobile: v.videoMobile === "all" ? "all" : "first", gap: Math.max(0, Math.min(24, Number(v.videoGap) || 0)), fit: v.videoFit === "contain" ? ("contain" as const) : ("cover" as const),
+    width: Math.max(25,Math.min(100,Number(v.videoGroupWidth)||100)),
+    align: v.videoAlign === "left" || v.videoAlign === "right" ? v.videoAlign : "center",
+    sizing: v.videoSizing === "equal" ? "equal" : v.videoSizing === "natural" || v.videoFit === "contain" || layout === "portrait1" ? "natural" : "equal",
+    background: v.videoBackground === "custom" || v.videoBackground === "transparent" ? v.videoBackground : "theme",
+    backgroundColor: /^#[0-9a-f]{6}$/i.test(v.videoBackgroundColor||"") ? v.videoBackgroundColor! : "#111111",
+    soundDefault: v.videoSoundDefault === true, soundControl: v.videoSoundControl !== false,
+    audioIndex: Math.max(0,Math.min(2,Math.round(Number(v.videoAudioIndex)||0))),
+    volume: typeof v.videoVolume === "number" && Number.isFinite(v.videoVolume) ? Math.max(1,Math.min(100,v.videoVolume)) : 100};
 }
 
 export type HomeProduct = {
@@ -863,17 +871,9 @@ function FullBleedHero({
         ["--hero-panel-inset" as any]: `${panel.inset}px`,
       }}
     >
-      <div className="cms-fullbleed-media">
-        {item.mediaType === "video" ? (
-          heroVideoConfig(item).urls.slice(0,heroVideoConfig(item).count).some(Boolean) ? <HeroVideoMedia item={item}/> : <div style={{width:"100%",height:"100%",background:"#111"}}/>
-        ) : (
-          <HeroSlider
-            item={item}
-            fallbackImage=""
-            className="cms-fullbleed-slider"
-          />
-        )}
-      </div>
+      {item.mediaType === "video" ? <HeroVideoMedia key={item.id} item={item} theme={panelTheme}/> : (
+        <div className="cms-fullbleed-media"><HeroSlider item={item} fallbackImage="" className="cms-fullbleed-slider"/></div>
+      )}
 
       <div className="cms-fullbleed-overlay" />
 
@@ -1085,17 +1085,52 @@ function StorySplit({
   );
 }
 
-function HeroVideoMedia({item}:{item:HomepageItem}) {
+function HeroVideoMedia({item,theme}:{item:HomepageItem;theme:string}) {
   const c=heroVideoConfig(item);
-  const urls=c.urls.slice(0,c.count).filter(Boolean);
-  return <div className={`hero-video-grid ${c.mobile==='first'?'hero-video-first-mobile':''}`} style={{display:'grid',gridTemplateColumns:`repeat(${urls.length},minmax(0,1fr))`,gap:c.gap,width:'100%',height:'100%',background:'#111'}}>
-    <style>{`@media(max-width:767px){.hero-video-grid.hero-video-first-mobile{grid-template-columns:minmax(0,1fr)!important}.hero-video-grid.hero-video-first-mobile>div:not(:first-of-type){display:none}}`}</style>
-    {urls.map((url,i)=><HeroVideoTile key={`${i}:${url}`} url={url} fit={c.fit as 'cover'|'contain'} fallback=''/>)}
-  </div>;
-}
-function HeroVideoTile({url,fit,fallback}:{url:string;fit:'cover'|'contain';fallback:string}) {
-  const [failed,setFailed]=useState(false);
-  return <div style={{minWidth:0,minHeight:0,overflow:'hidden',position:'relative'}}>
-    {failed ? (fallback?<img src={fallback} alt="" style={{width:'100%',height:'100%',objectFit:fit}}/>:null) : <video src={url} poster={fallback||undefined} autoPlay muted loop playsInline preload="metadata" onError={()=>setFailed(true)} style={{display:'block',width:'100%',height:'100%',objectFit:fit,position:'absolute',inset:0}}/>}
-  </div>;
+  const [mobile,setMobile]=useState(false);
+  const [dimensions,setDimensions]=useState({width:0,height:0});
+  const [ratios,setRatios]=useState<Record<string,number>>({});
+  const area=useRef<HTMLDivElement>(null);
+  const videos=useRef<Record<number,HTMLVideoElement|null>>({});
+  const all=c.urls.slice(0,c.count).map((url,index)=>({url,index})).filter(v=>v.url.trim());
+  const shown=mobile&&c.mobile==="first"?all.slice(0,1):all;
+  const selected=shown.find(v=>v.index===c.audioIndex)?.index??shown[0]?.index??-1;
+  const sourceKey=shown.map(v=>`${v.index}:${v.url}`).join("|");
+  useEffect(()=>{const q=window.matchMedia("(max-width:767px)");const update=()=>setMobile(q.matches);update();q.addEventListener("change",update);return()=>q.removeEventListener("change",update);},[]);
+  useEffect(()=>{const el=area.current;if(!el)return;const update=()=>setDimensions({width:el.clientWidth,height:el.clientHeight});update();const ro=new ResizeObserver(update);ro.observe(el);return()=>ro.disconnect();},[]);
+  useEffect(()=>{
+    let disposed=false;
+    let audible=false;
+    const active=videos.current[selected];
+    const muteAll=()=>{Object.values(videos.current).forEach(v=>{if(v)v.muted=true;});};
+    muteAll();
+    Object.values(videos.current).forEach(v=>{if(v)void v.play().catch(()=>{});});
+    function enableSound(){
+      if(disposed||!c.soundDefault||!active||audible)return;
+      active.volume=c.volume/100;
+      active.muted=false;
+      audible=true;
+      void active.play().catch(()=>{if(disposed)return;audible=false;active.muted=true;void active.play().catch(()=>{});});
+    }
+    // Autoplay with sound may be blocked. Retry on a normal user gesture,
+    // without adding audio controls to the storefront.
+    if(c.soundDefault){enableSound();window.addEventListener("click",enableSound,true);window.addEventListener("keydown",enableSound,true);}
+    return()=>{disposed=true;window.removeEventListener("click",enableSound,true);window.removeEventListener("keydown",enableSound,true);muteAll();};
+  },[sourceKey,selected,c.soundDefault,c.volume]);
+  const natural=c.sizing==="natural";
+  const weights=shown.map(v=>ratios[v.url]||(c.layout==="wide"?16/9:9/16));
+  const sum=weights.reduce((a,b)=>a+b,0)||1;
+  const gaps=Math.max(0,shown.length-1)*c.gap;
+  const maxWidth=dimensions.width*c.width/100;
+  const groupWidth=natural&&dimensions.height&&maxWidth?Math.min(maxWidth,dimensions.height*sum+gaps):maxWidth||`${c.width}%`;
+  const background=c.background==="custom"?c.backgroundColor:c.background==="transparent"?"transparent":theme||"#f5efe8";
+  return <>
+    <div className="cms-fullbleed-media" ref={area} style={{background,display:"flex",alignItems:"center",justifyContent:c.align==="left"?"flex-start":c.align==="right"?"flex-end":"center"}}>
+      <div style={{width:groupWidth,maxWidth:"100%",height:"100%",minWidth:0,display:"grid",gridTemplateColumns:shown.map((_,i)=>`minmax(0,${natural?weights[i]:1}fr)`).join(" "),gap:c.gap,alignItems:"center"}}>
+        {shown.map(({url,index})=><div key={`${index}:${url}`} style={{height:natural&&dimensions.width&&dimensions.height?Math.min(dimensions.height,Math.max(0,(Number(groupWidth)-gaps)/sum)):"100%",minWidth:0,overflow:"hidden",position:"relative"}}>
+          <video ref={el=>{videos.current[index]=el;}} src={url} autoPlay muted loop playsInline preload="metadata" onLoadedMetadata={e=>{const v=e.currentTarget;if(v.videoWidth&&v.videoHeight)setRatios(old=>({...old,[url]:v.videoWidth/v.videoHeight}));}} onError={e=>{e.currentTarget.muted=true;}} style={{display:"block",width:"100%",height:"100%",objectFit:natural||c.fit==="contain"?"contain":"cover",position:"absolute",inset:0}}/>
+        </div>)}
+      </div>
+    </div>
+  </>;
 }
