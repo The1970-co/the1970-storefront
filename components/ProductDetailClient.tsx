@@ -127,7 +127,7 @@ export default function ProductDetailClient({
   const editorial = options.layout !== "CLASSIC";
   const images = product.images?.length ? product.images : product.imageUrl ? [{url:product.imageUrl,alt:product.name}] : [];
   const layoutStyle = {
-    "--pdp-width": `${Math.min(options.maxWidth,1280)}px`, "--pdp-hero": `${options.heroWidth}%`, "--pdp-gap": `${options.gap}px`,
+    "--pdp-width": `${options.maxWidth}px`, "--pdp-hero": `${options.heroWidth}%`, "--pdp-gap": `${options.gap}px`,
     "--pdp-cols": options.imageColumns, "--pdp-ratio": options.imageRatio === "SQUARE" ? "1 / 1" : options.imageRatio === "PORTRAIT" ? "4 / 5" : "auto",
     "--pdp-title": `${options.titleSize}px`, "--pdp-font": options.font === "SERIF" ? "Georgia, serif" : "Arial, Helvetica, sans-serif",
     "--pdp-related-cols": Math.min(4,options.relatedColumns), "--pdp-related-tablet": Math.min(4,options.relatedColumns), "--pdp-mobile-cols": Math.min(2,options.imageColumns),
@@ -170,6 +170,16 @@ export default function ProductDetailClient({
   const descriptionText =
     stripHtml(product.shortDescription || product.description || "");
   const fullDescription = stripHtml(product.description || "");
+  // Use existing saved product content first, with the older CMS fields as fallback.
+  const materialText = product.detailInfo?.material?.trim() || detail.material?.trim() || "";
+  const fitText = product.detailInfo?.fit?.trim() || detail.fit?.trim() || "";
+  const careText = product.detailInfo?.care?.trim() || detail.care?.trim() || "";
+  const originText = product.detailInfo?.origin?.trim() || detail.origin?.trim() || "";
+  const specificationsText = product.detailInfo?.specifications?.trim() || "";
+  const shippingText = product.detailInfo?.shipping?.trim() || "Vui lòng liên hệ The 1970 để được tư vấn về giao hàng và chính sách đổi trả hiện hành.";
+  // Prefer the full copy if it already includes the short description.
+  const introText = fullDescription && (!descriptionText || fullDescription.includes(descriptionText))
+    ? fullDescription : [descriptionText, fullDescription].filter(Boolean).join("\n\n");
 
   useEffect(() => {
     if (!drawer && !cartOpen) return;
@@ -264,11 +274,11 @@ export default function ProductDetailClient({
 
   return (
     <>
-      <main className={`ts-pdp ${editorial ? "pdp-editorial" : "pdp-classic"}`} style={layoutStyle}>
+      <main className={`ts-pdp ${editorial ? "pdp-editorial" : "pdp-classic"}${options.imageRatio === "NATURAL" ? " pdp-original-ratio" : ""}`} style={layoutStyle}>
         <div className="ts-pdp-shell">
           <section className={`ts-pdp-gallery${images.length <= 1 ? " pdp-single-image" : ""}`} aria-label="Ảnh sản phẩm">
             {(editorial ? images.slice(0,1) : images).map((image,index)=>(
-              <figure className={`ts-pdp-image ts-pdp-image-${(index % 4)+1}${editorial && options.imageRatio === "NATURAL" ? " pdp-hero-natural" : ""}`} key={`${image.url}-${index}`}>
+              <figure className={`ts-pdp-image ts-pdp-image-${(index % 4)+1}${options.imageRatio === "NATURAL" ? " pdp-hero-natural" : ""}`} key={`${image.url}-${index}`}>
                 <DetailImage image={image} name={product.name} index={index} priority={index===0} hero={editorial}/>
                 {index===0 ? <div className="pdp-spin360-overlay"><ProductSpin360 spin={product.spin360} name={product.name}/></div> : null}
               </figure>
@@ -303,8 +313,6 @@ export default function ProductDetailClient({
                   ) : null}
                 </div>
               </div>
-
-              {descriptionText ? <p className="ts-pdp-desc">{descriptionText}</p> : null}
 
               {hasSpin360(product.spin360) ? (
                 <div style={{ margin: "0 0 18px", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
@@ -442,9 +450,32 @@ export default function ProductDetailClient({
 
               {mix.length ? <section className="pdp-complete-look"><h3>Hoàn thiện phong cách của bạn</h3><div className="pdp-mix-strip">{mix.map(item=><Link href={`/products/${item.slug}`} key={item.id} title={item.name}>{item.imageUrl?<img loading="lazy" decoding="async" src={optimizedImage(item.imageUrl,240)} alt={item.name}/>:null}<span>{item.name}</span></Link>)}</div></section>:null}
               <div className="pdp-inline-details">
-                {[["Chất liệu",product.detailInfo?.material ?? detail.material],["Phom dáng",product.detailInfo?.fit ?? detail.fit],["Cách chăm sóc",product.detailInfo?.care ?? detail.care],["Nguồn gốc",product.detailInfo?.origin ?? detail.origin]].map(([label,body])=>body?<section key={label}><h3>{label}</h3><p>{body}</p></section>:null)}
-                <details open={Boolean(product.detailInfo?.specifications)}><summary>Thông số sản phẩm</summary>{product.detailInfo?.specifications?<p>{product.detailInfo.specifications}</p>:null}<dl className="ts-pdp-spec-list">{selectedVariant?.sku?<><dt>SKU</dt><dd>{selectedVariant.sku}</dd></>:null}{product.category?<><dt>Danh mục</dt><dd>{product.category}</dd></>:null}{selectedColor?<><dt>Màu</dt><dd>{selectedColor}</dd></>:null}{sizes.length?<><dt>Size</dt><dd>{sizes.join(", ")}</dd></>:null}</dl>{editorial&&fullDescription&&fullDescription!==descriptionText?<p>{fullDescription}</p>:null}</details>
-                <details><summary>Giao hàng, đổi và trả hàng</summary><p>{product.detailInfo?.shipping || "Vui lòng liên hệ The 1970 để được tư vấn về giao hàng và chính sách đổi trả hiện hành."}</p></details>
+                {introText ? <p className="pdp-product-intro">{introText}</p> : null}
+                {materialText ? (
+                  <section className="pdp-copy-section">
+                    <h3>Chất liệu</h3>
+                    <p>{materialText}</p>
+                  </section>
+                ) : null}
+                <section className="pdp-copy-section">
+                  <h3>Chi tiết sản phẩm</h3>
+                  {specificationsText ? <ProductDetailNotes text={specificationsText}/> : null}
+                  {fitText ? <p><strong>Phom dáng: </strong>{fitText}</p> : null}
+                  {careText ? <p><strong>Cách chăm sóc: </strong>{careText}</p> : null}
+                  {originText ? <p><strong>Nguồn gốc: </strong>{originText}</p> : null}
+                  <dl className="ts-pdp-spec-list pdp-product-facts">
+                    {selectedVariant?.sku ? <><dt>SKU</dt><dd>{selectedVariant.sku}</dd></> : null}
+                    {product.category ? <><dt>Danh mục</dt><dd>{product.category}</dd></> : null}
+                    {selectedColor ? <><dt>Màu sắc</dt><dd>{selectedColor}</dd></> : null}
+                    {sizes.length ? <><dt>Size</dt><dd>{sizes.join(", ")}</dd></> : null}
+                  </dl>
+                </section>
+                <details className="pdp-shipping-inline">
+                  <summary>Giao hàng &amp; đổi trả</summary>
+                  <div className="pdp-shipping-content">
+                    <p>{shippingText}</p>
+                  </div>
+                </details>
               </div>
 
               <button
@@ -459,17 +490,6 @@ export default function ProductDetailClient({
         </div>
 
         {editorial && images.length>1 ? <section className={`pdp-editorial-images ${options.imageRatio==="NATURAL"?"pdp-natural":""}`} aria-label="Ảnh chi tiết sản phẩm">{images.slice(1).map((image,index)=><figure key={`${image.url}-${index}`}><DetailImage image={image} name={product.name} index={index+1}/></figure>)}</section>:null}
-        {!editorial && product.description ? (
-          <section className="ts-pdp-story">
-            <div className="ts-pdp-story-label">THE 1970 / PRODUCT NOTES</div>
-            <div className="ts-pdp-story-grid">
-              <h2>{product.name}</h2>
-              <div className="ts-pdp-story-copy">
-                {product.description}
-              </div>
-            </div>
-          </section>
-        ) : null}
 
         {options.relatedEnabled && related.length ? (
           <section className="ts-pdp-related">
@@ -589,6 +609,13 @@ export default function ProductDetailClient({
   );
 }
 
+
+// Plain text only: keep one item per line for product details, without injecting HTML.
+function ProductDetailNotes({text}: {text: string}) {
+  const lines = text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  if (lines.length <= 1) return <p>{text}</p>;
+  return <ul className="pdp-detail-bullets">{lines.map((line,i)=><li key={i}>{line.replace(/^[-•*]\s+/, "")}</li>)}</ul>;
+}
 
 // Apply delivery transformations only to versioned, unsigned Cloudinary image URLs.
 function optimizedImage(url: string, width: number) {

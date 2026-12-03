@@ -7,6 +7,16 @@ import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin
 import { useEffect, useState, type CSSProperties } from "react";
 import type { HomepageConfig, HomepageItem } from "@/lib/homepage-api";
 
+type HeroVideoFields = { enabled?: boolean;  videoLayout?: "wide" | "portrait1" | "portrait2" | "portrait3"; videoUrls?: string[]; videoMobile?: "first" | "all"; videoGap?: number; videoFit?: "cover" | "contain" };
+type HeroVideoItem = HomepageItem & HeroVideoFields;
+function heroVideoConfig(item: HomepageItem) {
+  const v = item as HeroVideoItem;
+  const layout = v.videoLayout === "portrait1" || v.videoLayout === "portrait2" || v.videoLayout === "portrait3" ? v.videoLayout : "wide";
+  const count = layout === "portrait3" ? 3 : layout === "portrait2" ? 2 : 1;
+  const urls = Array.from({ length: 3 }, (_, i) => typeof v.videoUrls?.[i] === "string" ? v.videoUrls[i] : i === 0 ? item.videoUrl || "" : "");
+  return {layout, count, urls, mobile: v.videoMobile === "all" ? "all" : "first", gap: Math.max(0, Math.min(24, Number(v.videoGap) || 0)), fit: v.videoFit === "contain" ? "contain" : "cover"};
+}
+
 export type HomeProduct = {
   id: string;
   slug: string;
@@ -290,10 +300,10 @@ export default function StorefrontHomeClient({
 
   const fullBleedBlock =
     effectiveHomepage?.blocks?.find(
-      (block) => block.enabled && block.type === "FULL_BLEED_HERO",
+      (block) => block.enabled && block.type === "FULL_BLEED_HERO" && block.items?.some(item => (item as HeroVideoItem).enabled !== false),
     ) || null;
 
-  const fullBleedItem = fullBleedBlock?.items?.[0] || null;
+  const fullBleedItem = fullBleedBlock?.items?.find(item => (item as HeroVideoItem).enabled !== false) || null;
 
   const heroBlock =
     effectiveHomepage?.blocks?.find(
@@ -854,15 +864,8 @@ function FullBleedHero({
       }}
     >
       <div className="cms-fullbleed-media">
-        {item.mediaType === "video" && item.videoUrl ? (
-          <video
-            src={item.videoUrl}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-          />
+        {item.mediaType === "video" ? (
+          heroVideoConfig(item).urls.slice(0,heroVideoConfig(item).count).some(Boolean) ? <HeroVideoMedia item={item}/> : <div style={{width:"100%",height:"100%",background:"#111"}}/>
         ) : (
           <HeroSlider
             item={item}
@@ -1080,4 +1083,19 @@ function StorySplit({
       ) : null}
     </Link>
   );
+}
+
+function HeroVideoMedia({item}:{item:HomepageItem}) {
+  const c=heroVideoConfig(item);
+  const urls=c.urls.slice(0,c.count).filter(Boolean);
+  return <div className={`hero-video-grid ${c.mobile==='first'?'hero-video-first-mobile':''}`} style={{display:'grid',gridTemplateColumns:`repeat(${urls.length},minmax(0,1fr))`,gap:c.gap,width:'100%',height:'100%',background:'#111'}}>
+    <style>{`@media(max-width:767px){.hero-video-grid.hero-video-first-mobile{grid-template-columns:minmax(0,1fr)!important}.hero-video-grid.hero-video-first-mobile>div:not(:first-of-type){display:none}}`}</style>
+    {urls.map((url,i)=><HeroVideoTile key={`${i}:${url}`} url={url} fit={c.fit as 'cover'|'contain'} fallback=''/>)}
+  </div>;
+}
+function HeroVideoTile({url,fit,fallback}:{url:string;fit:'cover'|'contain';fallback:string}) {
+  const [failed,setFailed]=useState(false);
+  return <div style={{minWidth:0,minHeight:0,overflow:'hidden',position:'relative'}}>
+    {failed ? (fallback?<img src={fallback} alt="" style={{width:'100%',height:'100%',objectFit:fit}}/>:null) : <video src={url} poster={fallback||undefined} autoPlay muted loop playsInline preload="metadata" onError={()=>setFailed(true)} style={{display:'block',width:'100%',height:'100%',objectFit:fit,position:'absolute',inset:0}}/>}
+  </div>;
 }
