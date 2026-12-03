@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { productPath, siteOrigin, withQuery, validSlug, type QueryParams } from "@/lib/storefront-url";
 import { seoProduct, plainText } from "@/lib/storefront-public-seo";
 import ProductDetailClient from "@/components/ProductDetailClient";
+import { readProductDetailInfo } from "@/lib/size-guide";
 import { normalizeDetailConfig } from "@/lib/product-detail-layout";
 
 type AnyRecord = Record<string, any>;
@@ -51,6 +52,7 @@ function normalizeProduct(raw: AnyRecord) {
     imageUrl,
     images: orderedImages,
     spin360: raw?.spin360 || null,
+    detailInfo: readProductDetailInfo(raw?.detailInfo),
     category: String(raw?.category || ""),
     websiteCategorySlugs: Array.isArray(raw?.websiteCategorySlugs) ? raw.websiteCategorySlugs.map((value: unknown)=>String(value).trim()).filter(Boolean) as string[] : [],
     featured: raw?.featured === true,
@@ -140,7 +142,7 @@ export default async function ProductDetailPage({
   const hasStock = (item: ReturnType<typeof normalizeProduct>) => item.variants.some((v: {stock:number}) => v.stock > 0);
   const categoryMatch = (item: ReturnType<typeof normalizeProduct>) => product.websiteCategorySlugs.length ? item.websiteCategorySlugs.some(slug=>product.websiteCategorySlugs.includes(slug)) : Boolean(product.category && product.category === item.category);
   const score = (item: ReturnType<typeof normalizeProduct>) => (hasStock(item)?8:0)+(categoryMatch(item)?4:0)+(item.featured?1:0);
-  const related = options.relatedEnabled ? [...allOtherProducts].sort((a,b)=>score(b)-score(a)).filter((item,index,array)=>array.findIndex(candidate=>candidate.id===item.id)===index).slice(0,options.relatedLimit) : [];
+  const related = options.relatedEnabled ? [...allOtherProducts].sort((a,b)=>score(b)-score(a)).filter((item,index,array)=>array.findIndex(candidate=>candidate.id===item.id)===index).slice(0,Math.min(4,options.relatedLimit)) : [];
   const mixSlugs = [...new Set((detail.mixSlugs || "").split(/[,\n]/).map(slug=>slug.trim()).filter(Boolean))];
   const mix = mixSlugs.flatMap(slug=>allOtherProducts.filter(item=>item.slug===slug)).slice(0,12);
   const canonical = siteOrigin() + productPath(product.slug);

@@ -4,6 +4,8 @@ import Link from "next/link";
 import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
 // Load the full PDP stylesheet wherever this component is mounted.
 import "../app/products/[slug]/product-detail.css";
+import "./product-detail-refined.css";
+import {sizeValue,displayMeasurement,type ProductDetailInfo} from "@/lib/size-guide";
 import { useEffect, useMemo, useState, useRef, type CSSProperties } from "react";
 import { DEFAULT_DETAIL_OPTIONS, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-layout";
 
@@ -29,6 +31,7 @@ type Product = {
   featured?: boolean;
   variants: Variant[];
   spin360?: Spin360 | null;
+  detailInfo?: ProductDetailInfo;
 };
 
 type CartItem = {
@@ -124,10 +127,10 @@ export default function ProductDetailClient({
   const editorial = options.layout !== "CLASSIC";
   const images = product.images?.length ? product.images : product.imageUrl ? [{url:product.imageUrl,alt:product.name}] : [];
   const layoutStyle = {
-    "--pdp-width": `${options.maxWidth}px`, "--pdp-hero": `${options.heroWidth}%`, "--pdp-gap": `${options.gap}px`,
+    "--pdp-width": `${Math.min(options.maxWidth,1280)}px`, "--pdp-hero": `${options.heroWidth}%`, "--pdp-gap": `${options.gap}px`,
     "--pdp-cols": options.imageColumns, "--pdp-ratio": options.imageRatio === "SQUARE" ? "1 / 1" : options.imageRatio === "PORTRAIT" ? "4 / 5" : "auto",
     "--pdp-title": `${options.titleSize}px`, "--pdp-font": options.font === "SERIF" ? "Georgia, serif" : "Arial, Helvetica, sans-serif",
-    "--pdp-related-cols": options.relatedColumns, "--pdp-related-tablet": Math.min(4,options.relatedColumns), "--pdp-mobile-cols": Math.min(2,options.imageColumns),
+    "--pdp-related-cols": Math.min(4,options.relatedColumns), "--pdp-related-tablet": Math.min(4,options.relatedColumns), "--pdp-mobile-cols": Math.min(2,options.imageColumns),
   } as CSSProperties;
 
   const colorVariants = useMemo(() => {
@@ -166,6 +169,7 @@ export default function ProductDetailClient({
 
   const descriptionText =
     stripHtml(product.shortDescription || product.description || "");
+  const fullDescription = stripHtml(product.description || "");
 
   useEffect(() => {
     if (!drawer && !cartOpen) return;
@@ -437,11 +441,10 @@ export default function ProductDetailClient({
               </div>
 
               {mix.length ? <section className="pdp-complete-look"><h3>Hoàn thiện phong cách của bạn</h3><div className="pdp-mix-strip">{mix.map(item=><Link href={`/products/${item.slug}`} key={item.id} title={item.name}>{item.imageUrl?<img loading="lazy" decoding="async" src={optimizedImage(item.imageUrl,240)} alt={item.name}/>:null}<span>{item.name}</span></Link>)}</div></section>:null}
-              <div className="pdp-drawer-links">
-                <button type="button" onClick={()=>setDrawer("size")}>Kích thước sản phẩm <span>+</span></button>
-                <button type="button" onClick={()=>setDrawer("material")}>Chất liệu, cách chăm sóc &amp; nguồn gốc <span>+</span></button>
-                <button type="button" onClick={()=>setDrawer("specifications")}>Thông số sản phẩm <span>+</span></button>
-                <button type="button" onClick={()=>setDrawer("shipping")}>Giao hàng, đổi và trả hàng <span>+</span></button>
+              <div className="pdp-inline-details">
+                {[["Chất liệu",product.detailInfo?.material ?? detail.material],["Phom dáng",product.detailInfo?.fit ?? detail.fit],["Cách chăm sóc",product.detailInfo?.care ?? detail.care],["Nguồn gốc",product.detailInfo?.origin ?? detail.origin]].map(([label,body])=>body?<section key={label}><h3>{label}</h3><p>{body}</p></section>:null)}
+                <details open={Boolean(product.detailInfo?.specifications)}><summary>Thông số sản phẩm</summary>{product.detailInfo?.specifications?<p>{product.detailInfo.specifications}</p>:null}<dl className="ts-pdp-spec-list">{selectedVariant?.sku?<><dt>SKU</dt><dd>{selectedVariant.sku}</dd></>:null}{product.category?<><dt>Danh mục</dt><dd>{product.category}</dd></>:null}{selectedColor?<><dt>Màu</dt><dd>{selectedColor}</dd></>:null}{sizes.length?<><dt>Size</dt><dd>{sizes.join(", ")}</dd></>:null}</dl>{editorial&&fullDescription&&fullDescription!==descriptionText?<p>{fullDescription}</p>:null}</details>
+                <details><summary>Giao hàng, đổi và trả hàng</summary><p>{product.detailInfo?.shipping || "Vui lòng liên hệ The 1970 để được tư vấn về giao hàng và chính sách đổi trả hiện hành."}</p></details>
               </div>
 
               <button
@@ -476,7 +479,7 @@ export default function ProductDetailClient({
             </div>
 
             <div className="ts-pdp-related-grid">
-              {related.map((item) => {
+              {related.slice(0,4).map((item) => {
                 const relatedPrices = item.variants
                   .filter((v) => v.price > 0)
                   .map((v) => v.price);
@@ -617,12 +620,13 @@ function DetailDrawer({kind,onClose,product,detail,sizes,selectedColor,sku,width
     if(!kind && element.open) element.close();
   },[kind]);
   const table=parseMeasurements(detail.measurements||"");
+  const guide=product.detailInfo?.sizeGuide;
   const convert=(cell:string)=>unit==="IN"&&/^\d+(?:[.,]\d+)?$/.test(cell)?(Number(cell.replace(",","."))/2.54).toFixed(1):cell;
   const title=kind==="size"?"Kích thước sản phẩm":kind==="material"?"Chất liệu, cách chăm sóc & nguồn gốc":kind==="specifications"?"Thông số sản phẩm":"Giao hàng, đổi và trả hàng";
   return <dialog ref={dialog} className="pdp-detail-dialog" style={{"--drawer-width":`${width}px`} as CSSProperties} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}} aria-labelledby="pdp-drawer-title">
     <div className="pdp-drawer-inner"><header><h2 id="pdp-drawer-title">{title}</h2><button type="button" onClick={onClose} aria-label="Đóng">×</button></header>
       <div className="pdp-drawer-body">
-        {kind==="size"?<><p>Kích thước được đo khi sản phẩm trải phẳng. Có thể có sai số nhỏ trong quá trình sản xuất.</p>{product.imageUrl?<img className="pdp-size-image" src={optimizedImage(product.imageUrl,480)} alt={product.name}/>:null}{detail.fit?<p className="pdp-multiline">{detail.fit}</p>:null}{table?<><div className="pdp-unit"><button type="button" aria-pressed={unit==="CM"} onClick={()=>setUnit("CM")}>CM</button><button type="button" aria-pressed={unit==="IN"} onClick={()=>setUnit("IN")}>IN</button></div><div className="pdp-measure-scroll"><table><thead><tr>{table.headers.map((cell,i)=><th key={i}>{cell}</th>)}</tr></thead><tbody>{table.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=>j===0?<th scope="row" key={j}>{cell}</th>:<td key={j}>{convert(cell)}</td>)}</tr>)}</tbody></table></div></>:<p>Chưa cập nhật bảng số đo chi tiết.{sizes.length?` Size hiện có: ${sizes.join(", ")}.`:""}</p>}</>:null}
+        {kind==="size"?<><p className="pdp-multiline">{product.detailInfo?.fit ?? detail.fit ?? ""}</p>{guide?<><p>Số đo sản phẩm, không phải số đo cơ thể. Rộng trải phẳng × 2 là vòng tương ứng của sản phẩm.</p><div className="pdp-unit"><button type="button" aria-pressed={unit==="CM"} onClick={()=>setUnit("CM")}>CM</button><button type="button" aria-pressed={unit==="IN"} onClick={()=>setUnit("IN")}>INCH</button></div><div className="pdp-measure-scroll"><table><thead><tr><th>Size</th>{guide.measurements.map((m,i)=><th key={i}>{m.label}<small style={{display:"block",fontWeight:400}}>{m.kind==="FLAT"?"Trải phẳng":m.kind==="CIRCUMFERENCE"?"Vòng":"Dài"}</small></th>)}</tr></thead><tbody>{guide.sizes.map(s=><tr key={s}><th scope="row">{s}</th>{guide.measurements.map((m,i)=><td key={i}>{displayMeasurement(sizeValue(guide,s,m),unit)}</td>)}</tr>)}</tbody></table></div>{guide.note?<p className="pdp-multiline">{guide.note}</p>:null}</>:table?<><div className="pdp-unit"><button type="button" aria-pressed={unit==="CM"} onClick={()=>setUnit("CM")}>CM</button><button type="button" aria-pressed={unit==="IN"} onClick={()=>setUnit("IN")}>INCH</button></div><div className="pdp-measure-scroll"><table><thead><tr>{table.headers.map((cell,i)=><th key={i}>{cell}</th>)}</tr></thead><tbody>{table.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=>j===0?<th scope="row" key={j}>{cell}</th>:<td key={j}>{convert(cell)}</td>)}</tr>)}</tbody></table></div></>:<p>Chưa cập nhật bảng số đo chi tiết.{sizes.length?` Size hiện có: ${sizes.join(", ")}.`:""}</p>}</>:null}
         {kind==="material"?<>{detail.material?<section><h3>Chất liệu</h3><p className="pdp-multiline">{detail.material}</p></section>:null}{detail.care?<section><h3>Chăm sóc</h3><p className="pdp-multiline">{detail.care}</p></section>:null}{detail.origin?<section><h3>Nguồn gốc</h3><p className="pdp-multiline">{detail.origin}</p></section>:null}{!detail.material&&!detail.care&&!detail.origin?<p>Thông tin chất liệu và chăm sóc đang được cập nhật.</p>:null}</>:null}
         {kind==="specifications"?<><dl className="ts-pdp-spec-list">{sku?<><dt>SKU</dt><dd>{sku}</dd></>:null}{product.category?<><dt>Danh mục</dt><dd>{product.category}</dd></>:null}{selectedColor?<><dt>Màu</dt><dd>{selectedColor}</dd></>:null}{sizes.length?<><dt>Size</dt><dd>{sizes.join(", ")}</dd></>:null}</dl>{product.description?<p className="pdp-multiline">{stripHtml(product.description)}</p>:null}</>:null}
         {kind==="shipping"?<p>Vui lòng liên hệ The 1970 để được tư vấn về giao hàng và chính sách đổi trả hiện hành.</p>:null}
