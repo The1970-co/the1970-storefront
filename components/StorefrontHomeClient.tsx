@@ -8,7 +8,7 @@ import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { HomepageConfig, HomepageItem } from "@/lib/homepage-api";
 
-type HeroVideoFields = { enabled?: boolean;  videoLayout?: "wide" | "portrait1" | "portrait2" | "portrait3"; videoUrls?: string[]; videoMobile?: "first" | "all"; videoGap?: number; videoFit?: "cover" | "contain"; videoGroupWidth?: number; videoAlign?: "left" | "center" | "right"; videoSizing?: "natural" | "equal"; videoBackground?: "theme" | "transparent" | "custom"; videoBackgroundColor?: string; videoSoundDefault?: boolean; videoSoundControl?: boolean; videoAudioIndex?: number; videoVolume?: number };
+type HeroVideoFields = { enabled?: boolean;  videoLayout?: "wide" | "portrait1" | "portrait2" | "portrait3"; videoUrls?: string[]; videoMobile?: "first" | "all"; videoGap?: number; videoFit?: "cover" | "contain"; videoGroupWidth?: number; videoAlign?: "left" | "center" | "right"; videoSizing?: "natural" | "equal"; videoBackground?: "theme" | "transparent" | "custom"; videoBackgroundColor?: string; videoSoundDefault?: boolean; videoSoundControl?: boolean; videoAudioIndex?: number; videoVolume?: number; videoShowMute?: boolean; videoShowPause?: boolean; videoSoundOnce?: boolean; videoPauseOffscreen?: boolean; videoClickReplay?: boolean };
 type HeroVideoItem = HomepageItem & HeroVideoFields;
 function heroVideoConfig(item: HomepageItem) {
   const v = item as HeroVideoItem;
@@ -22,6 +22,7 @@ function heroVideoConfig(item: HomepageItem) {
     background: v.videoBackground === "custom" || v.videoBackground === "transparent" ? v.videoBackground : "theme",
     backgroundColor: /^#[0-9a-f]{6}$/i.test(v.videoBackgroundColor||"") ? v.videoBackgroundColor! : "#111111",
     soundDefault: v.videoSoundDefault === true, soundControl: v.videoSoundControl !== false,
+    showMute: v.videoShowMute !== false, showPause: v.videoShowPause !== false, soundOnce: v.videoSoundOnce !== false, pauseOffscreen: v.videoPauseOffscreen !== false, clickReplay: v.videoClickReplay !== false,
     audioIndex: Math.max(0,Math.min(2,Math.round(Number(v.videoAudioIndex)||0))),
     volume: typeof v.videoVolume === "number" && Number.isFinite(v.videoVolume) ? Math.max(1,Math.min(100,v.videoVolume)) : 100};
 }
@@ -883,7 +884,7 @@ function FullBleedHero({
         <div className="cms-fullbleed-media"><HeroSlider item={item} fallbackImage="" className="cms-fullbleed-slider"/></div>
       )}
 
-      <div className="cms-fullbleed-overlay" />
+      {!isVideo && <div className="cms-fullbleed-overlay" />}
 
       <div className="cms-fullbleed-content">
         {item.subtitleVi ? (
@@ -1107,25 +1108,105 @@ function HeroVideoMedia({item,theme}:{item:HomepageItem;theme:string}) {
   const sourceKey=shown.map(v=>`${v.index}:${v.url}`).join("|");
   useEffect(()=>{const q=window.matchMedia("(max-width:767px)");const update=()=>setMobile(q.matches);update();q.addEventListener("change",update);return()=>q.removeEventListener("change",update);},[]);
   useEffect(()=>{const el=area.current;if(!el)return;const update=()=>setDimensions({width:el.clientWidth,height:el.clientHeight});update();const ro=new ResizeObserver(update);ro.observe(el);return()=>ro.disconnect();},[]);
+  const initialSoundUsed=useRef(false);
+  const manualPaused=useRef(new Set<string>());
+  const commands=useRef<{pause:(index:number)=>void;sound:(index:number)=>void}|null>(null);
+  const [playback,setPlayback]=useState<Record<number,{paused:boolean;muted:boolean}>>({});
   useEffect(()=>{
-    let disposed=false;
-    let audible=false;
-    const active=videos.current[selected];
-    const muteAll=()=>{Object.values(videos.current).forEach(v=>{if(v)v.muted=true;});};
-    muteAll();
-    Object.values(videos.current).forEach(v=>{if(v)void v.play().catch(()=>{});});
-    function enableSound(){
-      if(disposed||!c.soundDefault||!active||audible)return;
-      active.volume=c.volume/100;
-      active.muted=false;
-      audible=true;
-      void active.play().catch(()=>{if(disposed)return;audible=false;active.muted=true;void active.play().catch(()=>{});});
+    const root=area.current;
+    const group=root?.querySelector<HTMLElement>(".hero-video-group");
+    if(!group)return;
+    const entries=shown.flatMap(({index,url})=>{
+      const v=videos.current[index];
+      return v?[{index,v,key:`${index}:${url}`}]:[];
+    });
+    const active=entries.find(e=>e.index===selected);
+    let disposed=false, inView=false, visible=false, revision=0;
+    let audible:HTMLVideoElement|null=null;
+    const update=()=>{if(!disposed)setPlayback(Object.fromEntries(entries.map(({index,v})=>[index,{paused:v.paused,muted:v.muted}])));};
+    const allowed=(e:typeof entries[number])=>!manualPaused.current.has(e.key);
+    const playSilent=(e:typeof entries[number])=>{
+      e.v.muted=true;e.v.loop=true;
+      if(visible&&allowed(e))void e.v.play().catch(update);
+    };
+    const stopSound=()=>{revision++;audible=null;entries.forEach(({v})=>{v.muted=true;v.loop=true;});update();};
+    const pauseAll=()=>{stopSound();entries.forEach(({v})=>v.pause());update();};
+    pauseAll();
+    function startSound(e:typeof entries[number],restart:boolean){
+      if(disposed||!visible||!allowed(e))return;
+      stopSound();
+      const ticket=revision;
+      if(restart){try{e.v.currentTime=0;}catch{/* metadata pending */}}
+      e.v.loop=!c.soundOnce;e.v.volume=c.volume/100;e.v.muted=false;audible=e.v;
+      void e.v.play().catch(()=>{
+        if(disposed||ticket!==revision)return;
+        stopSound();playSilent(e);update();
+      });
+      update();
     }
-    // Autoplay with sound may be blocked. Retry on a normal user gesture,
-    // without adding audio controls to the storefront.
-    if(c.soundDefault){enableSound();window.addEventListener("click",enableSound,true);window.addEventListener("keydown",enableSound,true);}
-    return()=>{disposed=true;window.removeEventListener("click",enableSound,true);window.removeEventListener("keydown",enableSound,true);muteAll();};
-  },[sourceKey,selected,c.soundDefault,c.volume]);
+    function syncVisibility(){
+      const next=(!c.pauseOffscreen||inView)&&!document.hidden;
+      if(next===visible)return;
+      visible=next;
+      if(!visible){pauseAll();return;}
+      entries.forEach(playSilent);
+      if(c.soundDefault&&active&&!initialSoundUsed.current&&allowed(active)){
+        initialSoundUsed.current=true;startSound(active,true);
+      }
+      update();
+    }
+    commands.current={
+      pause(index){
+        const e=entries.find(x=>x.index===index);if(!e)return;
+        if(manualPaused.current.has(e.key)||e.v.paused){
+          manualPaused.current.delete(e.key);playSilent(e);
+        }else{
+          manualPaused.current.add(e.key);
+          if(audible===e.v)stopSound();
+          e.v.pause();
+        }
+        update();
+      },
+      sound(index){
+        const e=entries.find(x=>x.index===index);if(!e||!visible)return;
+        initialSoundUsed.current=true;
+        if(audible===e.v&&!e.v.muted){stopSound();return;}
+        manualPaused.current.delete(e.key);
+        startSound(e,true);
+      }
+    };
+    const handlers=entries.map(e=>{
+      const ended=()=>{
+        if(audible!==e.v)return;
+        stopSound();
+        if(visible&&allowed(e)){e.v.currentTime=0;playSilent(e);}
+      };
+      e.v.addEventListener("ended",ended);
+      for(const event of ["play","pause","volumechange"])e.v.addEventListener(event,update);
+      return ()=>{e.v.removeEventListener("ended",ended);for(const event of ["play","pause","volumechange"])e.v.removeEventListener(event,update);};
+    });
+    function onVideoClick(event:MouseEvent){
+      const e=entries.find(x=>x.v===event.target);
+      if(e&&c.clickReplay&&visible&&allowed(e)){
+        initialSoundUsed.current=true;startSound(e,true);
+      }
+    }
+    const observer=new IntersectionObserver(changes=>{
+      const entry=changes[0];if(disposed||!entry)return;
+      inView=entry.isIntersecting&&entry.intersectionRatio>=0.5;syncVisibility();
+    },{threshold:[0,0.5]});
+    observer.observe(group);
+    syncVisibility();
+    group.addEventListener("click",onVideoClick);
+    document.addEventListener("visibilitychange",syncVisibility);
+    return()=>{
+      disposed=true;commands.current=null;observer.disconnect();
+      group.removeEventListener("click",onVideoClick);
+      document.removeEventListener("visibilitychange",syncVisibility);
+      handlers.forEach(remove=>remove());pauseAll();
+    };
+  },[sourceKey,selected,c.soundDefault,c.volume,c.soundOnce,c.pauseOffscreen,c.clickReplay]);
+  const controlStyle:CSSProperties={display:"inline-flex",alignItems:"center",justifyContent:"center",width:36,height:36,padding:0,border:0,borderRadius:0,background:"transparent",color:"white",cursor:"pointer",pointerEvents:"auto",touchAction:"manipulation",filter:"drop-shadow(0 1px 2px rgba(0,0,0,.8))"};
   const natural=c.sizing==="natural";
   const weights=shown.map(v=>ratios[v.url]||(c.layout==="wide"?16/9:9/16));
   const sum=weights.reduce((a,b)=>a+b,0)||1;
@@ -1137,7 +1218,15 @@ function HeroVideoMedia({item,theme}:{item:HomepageItem;theme:string}) {
     <div className="cms-fullbleed-media hero-video-media" data-mobile-mode={c.mobile} ref={area} style={{background,display:"flex",alignItems:"center",justifyContent:c.align==="left"?"flex-start":c.align==="right"?"flex-end":"center"}}>
       <div className="hero-video-group" style={{width:groupWidth,maxWidth:"100%",height:"100%",minWidth:0,display:"grid",gridTemplateColumns:shown.map((_,i)=>`minmax(0,${natural?weights[i]:1}fr)`).join(" "),gap:c.gap,alignItems:"center"}}>
         {shown.map(({url,index})=><div className="hero-video-cell" key={`${index}:${url}`} style={{height:natural&&dimensions.width&&dimensions.height?Math.min(dimensions.height,Math.max(0,(Number(groupWidth)-gaps)/sum)):"100%",minWidth:0,overflow:"hidden",position:"relative"}}>
-          <video ref={el=>{videos.current[index]=el;}} src={url} autoPlay muted loop playsInline preload="metadata" onLoadedMetadata={e=>{const v=e.currentTarget;if(v.videoWidth&&v.videoHeight)setRatios(old=>({...old,[url]:v.videoWidth/v.videoHeight}));}} onError={e=>{e.currentTarget.muted=true;}} style={{display:"block",width:"100%",height:"100%",objectFit:natural||c.fit==="contain"?"contain":"cover",position:"absolute",inset:0}}/>
+          <video ref={el=>{videos.current[index]=el;}} src={url} muted loop playsInline preload="metadata" onLoadedMetadata={e=>{const v=e.currentTarget;if(v.videoWidth&&v.videoHeight)setRatios(old=>({...old,[url]:v.videoWidth/v.videoHeight}));}} onError={e=>{e.currentTarget.muted=true;}} style={{display:"block",width:"100%",height:"100%",objectFit:natural||c.fit==="contain"?"contain":"cover",filter:"brightness(calc(1 - var(--fullbleed-overlay, 0.24)))",position:"absolute",inset:0}}/>
+          <div style={{position:"absolute",left:8,bottom:8,zIndex:5,display:"flex",gap:2,alignItems:"center",pointerEvents:"auto"}}>
+            {c.showMute&&<button type="button" style={controlStyle} aria-label={playback[index]?.muted===false?`Tắt tiếng video ${index+1}`:`Bật tiếng video ${index+1}`} aria-pressed={playback[index]?.muted===false} onClick={e=>{e.preventDefault();e.stopPropagation();commands.current?.sound(index);}}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9h4l5-4v14l-5-4H3z"/>{playback[index]?.muted===false?<><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></>:<path d="m16 9 6 6m0-6-6 6"/>}</svg>
+            </button>}
+            {c.showPause&&<button type="button" style={controlStyle} aria-label={playback[index]?.paused===false?`Tạm dừng video ${index+1}`:`Phát video ${index+1}`} onClick={e=>{e.preventDefault();e.stopPropagation();commands.current?.pause(index);}}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{playback[index]?.paused===false?<path d="M9 5v14m6-14v14"/>:<path d="m8 5 12 7-12 7z"/>}</svg>
+            </button>}
+          </div>
         </div>)}
       </div>
     </div>
