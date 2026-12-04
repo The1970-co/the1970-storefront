@@ -5,6 +5,8 @@ import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin
 // Load the full PDP stylesheet wherever this component is mounted.
 import "../app/products/[slug]/product-detail.css";
 import "./product-detail-refined.css";
+import "./product-detail-rl.css";
+import RLGallery from "./RLGallery";
 import {sizeValue,displayMeasurement,type ProductDetailInfo} from "@/lib/size-guide";
 import { useEffect, useMemo, useState, useRef, type CSSProperties } from "react";
 import { DEFAULT_DETAIL_OPTIONS, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-layout";
@@ -124,7 +126,29 @@ export default function ProductDetailClient({
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [message, setMessage] = useState("");
-  const editorial = options.layout !== "CLASSIC";
+  const rl = options.layout === "RL";
+  const editorial = options.layout === "ZARA";
+  const swipe = options.mobileGallery === "SWIPE" || (options.mobileGallery !== "LEGACY" && rl);
+  const fullBleed = options.mobileFullBleed ?? rl;
+  const sticky = options.mobileStickyCart ?? rl;
+  const buyRef = useRef<HTMLDivElement>(null);
+  const [stickyVisible,setStickyVisible] = useState(false);
+  const [recent,setRecent] = useState<Array<{slug:string;name:string;imageUrl:string;price:number}>>([]);
+  useEffect(()=>{
+    const node=buyRef.current;
+    if(!sticky||!node||typeof IntersectionObserver==="undefined")return;
+    const observer=new IntersectionObserver(([entry])=>setStickyVisible(!entry.isIntersecting && entry.boundingClientRect.bottom<=0));
+    observer.observe(node);return()=>observer.disconnect();
+  },[sticky]);
+  useEffect(()=>{
+    if(!(options.recentEnabled??rl))return;
+    try {const raw=JSON.parse(localStorage.getItem("the1970_recent_products")||"[]");
+      const prior=Array.isArray(raw)?raw.filter(x=>x&&typeof x.slug==="string"&&typeof x.name==="string"&&typeof x.imageUrl==="string"&&typeof x.price==="number"&&x.slug!==product.slug).slice(0,8):[];
+      setRecent(prior);
+      const prices=product.variants.map(v=>v.price).filter(p=>p>0);
+      localStorage.setItem("the1970_recent_products",JSON.stringify([{slug:product.slug,name:product.name,imageUrl:product.imageUrl,price:prices.length?Math.min(...prices):0},...prior].slice(0,8)));
+    }catch{}
+  },[product,options.recentEnabled,rl]);
   const images = product.images?.length ? product.images : product.imageUrl ? [{url:product.imageUrl,alt:product.name}] : [];
   const layoutStyle = {
     "--pdp-width": `${options.maxWidth}px`, "--pdp-hero": `${options.heroWidth}%`, "--pdp-gap": `${options.gap}px`,
@@ -212,6 +236,10 @@ export default function ProductDetailClient({
     setMessage("");
   }
 
+  function stickyAdd() {
+    if(!selectedVariant || selectedVariant.stock<=0){setMessage("Chọn size còn hàng trước khi thêm vào giỏ.");document.querySelector(".ts-pdp-size-section")?.scrollIntoView({behavior:"smooth",block:"center"});return;}
+    addToCart();
+  }
   function addToCart() {
     if (!productHasStock) {
       setMessage("Sản phẩm hiện đã hết hàng.");
@@ -274,9 +302,10 @@ export default function ProductDetailClient({
 
   return (
     <>
-      <main className={`ts-pdp ${editorial ? "pdp-editorial" : "pdp-classic"}${options.imageRatio === "NATURAL" ? " pdp-original-ratio" : ""}`} style={layoutStyle}>
+      <main className={`ts-pdp ${editorial ? "pdp-editorial" : "pdp-classic"}${rl?" pdp-rl":""}${images.length>0&&(rl||swipe)?" pdp-has-rl-gallery":""}${swipe&&images.length>0?" pdp-swipe":""}${fullBleed?" pdp-mobile-bleed":""}${(options.relatedSwipe??rl)?" pdp-related-swipe":""}${sticky&&stickyVisible&&!drawer&&!cartOpen?" pdp-sticky-active":""}${options.imageRatio === "NATURAL" ? " pdp-original-ratio" : ""}`} style={layoutStyle}>
         <div className="ts-pdp-shell">
-          <section className={`ts-pdp-gallery${images.length <= 1 ? " pdp-single-image" : ""}`} aria-label="Ảnh sản phẩm">
+          {(rl||swipe)&&images.length>0?<RLGallery images={images} name={product.name} desktop={rl} mobile={swipe} counter={options.galleryCounter??rl} zoom={options.galleryZoom??rl} ratio={options.imageRatio} spin={product.spin360}/>:null}
+          <section className={`ts-pdp-gallery pdp-legacy-gallery${images.length <= 1 ? " pdp-single-image" : ""}`} aria-label="Ảnh sản phẩm">
             {(editorial ? images.slice(0,1) : images).map((image,index)=>(
               <figure className={`ts-pdp-image ts-pdp-image-${(index % 4)+1}${options.imageRatio === "NATURAL" ? " pdp-hero-natural" : ""}`} key={`${image.url}-${index}`}>
                 <DetailImage image={image} name={product.name} index={index} priority={index===0} hero={editorial}/>
@@ -404,7 +433,7 @@ export default function ProductDetailClient({
                 <div className="ts-pdp-message">{message}</div>
               ) : null}
 
-              <div className="ts-pdp-buy-row">
+              <div ref={buyRef} className="ts-pdp-buy-row">
                 <div className="ts-pdp-qty">
                   <button
                     type="button"
@@ -448,7 +477,7 @@ export default function ProductDetailClient({
                 </div>
               </div>
 
-              {mix.length ? <section className="pdp-complete-look"><h3>Hoàn thiện phong cách của bạn</h3><div className="pdp-mix-strip">{mix.map(item=><Link href={`/products/${item.slug}`} key={item.id} title={item.name}>{item.imageUrl?<img loading="lazy" decoding="async" src={optimizedImage(item.imageUrl,240)} alt={item.name}/>:null}<span>{item.name}</span></Link>)}</div></section>:null}
+              {!rl && (options.mixEnabled??true) && mix.length ? <section className="pdp-complete-look"><h3>Hoàn thiện phong cách của bạn</h3><div className="pdp-mix-strip">{mix.map(item=><Link href={`/products/${item.slug}`} key={item.id} title={item.name}>{item.imageUrl?<img loading="lazy" decoding="async" src={optimizedImage(item.imageUrl,240)} alt={item.name}/>:null}<span>{item.name}</span></Link>)}</div></section>:null}
               <div className="pdp-inline-details">
                 {introText ? <p className="pdp-product-intro">{introText}</p> : null}
                 {materialText ? (
@@ -491,6 +520,8 @@ export default function ProductDetailClient({
 
         {editorial && images.length>1 ? <section className={`pdp-editorial-images ${options.imageRatio==="NATURAL"?"pdp-natural":""}`} aria-label="Ảnh chi tiết sản phẩm">{images.slice(1).map((image,index)=><figure key={`${image.url}-${index}`}><DetailImage image={image} name={product.name} index={index+1}/></figure>)}</section>:null}
 
+        {(options.productVideoEnabled??rl)&&detail.videoUrl&&/^https:\/\//i.test(detail.videoUrl)?<section className="pdp-rl-extra"><h2>Khám phá sản phẩm</h2><video src={detail.videoUrl} controls playsInline preload="metadata" /></section>:null}
+        {rl&&(options.mixEnabled??true)&&mix.length>0?<section className="pdp-rl-extra"><h2>Hoàn thiện phong cách</h2><div className="pdp-rl-mix">{mix.map(item=><Link href={`/products/${item.slug}`} key={item.id}><img src={optimizedImage(item.imageUrl,480)} alt={item.name} loading="lazy"/><div><h3>{item.name}</h3><span>{item.variants.some(v=>v.price>0)?money(Math.min(...item.variants.filter(v=>v.price>0).map(v=>v.price))):"Liên hệ"}</span><p>Xem sản phẩm →</p></div></Link>)}</div></section>:null}
         {options.relatedEnabled && related.length ? (
           <section className="ts-pdp-related">
             <div className="ts-pdp-related-head">
@@ -538,6 +569,8 @@ export default function ProductDetailClient({
             </div>
           </section>
         ) : null}
+        {(options.recentEnabled??rl)&&recent.length>0?<section className="pdp-rl-extra"><h2>Đã xem gần đây</h2><div className="pdp-rl-recent">{recent.map(item=><Link key={item.slug} href={`/products/${encodeURIComponent(item.slug)}`}><img src={optimizedImage(item.imageUrl,480)} alt={item.name} loading="lazy"/><h3>{item.name}</h3><span>{item.price?money(item.price):"Liên hệ"}</span></Link>)}</div></section>:null}
+        {sticky&&stickyVisible&&!drawer&&!cartOpen?<div className="pdp-rl-sticky"><button type="button" disabled={!productHasStock} onClick={stickyAdd}>{productHasStock?"THÊM VÀO GIỎ":"HẾT HÀNG"}</button></div>:null}
       </main>
 
       <DetailDrawer kind={drawer} onClose={()=>setDrawer(null)} product={product} detail={detail} sizes={sizes} selectedColor={selectedColor} sku={selectedVariant?.sku || ""} width={options.drawerWidth}/>
