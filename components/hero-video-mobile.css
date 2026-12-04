@@ -1,0 +1,39 @@
+/* Desktop keeps the original absolute-positioned Hero layout. */
+.hero-video-stage, .hero-video-category-stage { display: contents; }
+@media (max-width: 767px) {
+  .cms-fullbleed-hero.hero-video-responsive {
+    display: flex !important; flex-direction: column; justify-content: flex-start;
+    min-height: 0 !important; height: auto !important; max-height: none !important;
+    background: var(--hero-mobile-theme, #f4efe7); overflow: hidden;
+  }
+  .hero-video-responsive .hero-video-stage {
+    display: block; position: relative; width: 100%; flex: none;
+    height: min(125vw, 70vh); min-height: 0; overflow: hidden; isolation: isolate;
+  }
+  @supports (height: 100svh) {
+    .hero-video-responsive .hero-video-stage { height: min(125vw, 70svh); }
+  }
+  .hero-video-responsive .hero-video-media { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero-video-responsive .hero-video-group {
+    width: 100% !important; max-width: 100% !important; height: 100% !important;
+    grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch !important;
+  }
+  .hero-video-responsive .hero-video-cell { height: 100% !important; min-width: 0; }
+  .hero-video-responsive .hero-video-cell video { object-fit: cover !important; object-position: center; }
+  .hero-video-responsive .hero-video-media[data-mobile-mode="first"] .hero-video-cell:not(:first-child) { display: none; }
+  .cms-fullbleed-hero.hero-video-responsive .hero-video-stage .cms-fullbleed-content {
+    position: absolute; inset: auto 0 0; transform: none; width: 100%; max-width: none;
+    box-sizing: border-box; padding: 20px; overflow-wrap: anywhere;
+  }
+  .hero-video-responsive .hero-video-stage .cms-fullbleed-content:empty { display: none; }
+  .hero-video-responsive .hero-video-category-stage { display: block; width: 100%; flex: none; min-width: 0; }
+  .hero-video-responsive .hero-video-category-stage:has(.hero-right-panel:not(.hp-mobile-enabled)) { display: none; }
+  .hero-video-responsive .hero-video-category-stage .hero-right-panel.hp-mobile-enabled {
+    position: relative; inset: auto; transform: none; height: auto; max-height: none;
+    overflow: visible; margin: 12px auto; width: var(--hp-mobile-width, 96%); max-width: 100%;
+  }
+  .hero-video-responsive .hero-video-category-transparent .hero-right-panel { color: var(--hero-mobile-ink, #191916) !important; }
+  .hero-video-responsive .hero-right-panel .hp-category-row { min-width: 0; }
+  .hero-video-responsive .hero-right-panel .hp-block img { opacity: 1; visibility: visible; }
+}

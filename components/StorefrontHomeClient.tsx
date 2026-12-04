@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import "./hero-video-mobile.css";
 import HeroRightPanel from "@/components/HeroRightPanel";
 import { normalizeHeroPanel, type HeroPanelConfig, type HeroTypography } from "@/lib/hero-panel";
 import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
@@ -861,17 +862,24 @@ function FullBleedHero({
         : "LEFT";
 
   const hasPanel=panel.enabled && panel.blocks.some(b=>b.enabled);
+  const isVideo=item.mediaType === "video";
+  const themeHex=/^#[0-9a-f]{6}$/i.test(panelTheme)?panelTheme:"#F4EFE7";
+  const rgb=[1,3,5].map(i=>parseInt(themeHex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4));
+  const panelInk=0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2]>0.179?"#191916":"#ffffff";
   return (
     <section
-      className={`cms-fullbleed-hero align-${align.toLowerCase()}${hasPanel ? " hero-with-panel" : ""}${hasPanel && panel.mobileEnabled ? " hero-panel-mobile" : ""}`}
+      className={`cms-fullbleed-hero align-${align.toLowerCase()}${hasPanel ? " hero-with-panel" : ""}${hasPanel && panel.mobileEnabled ? " hero-panel-mobile" : ""}${isVideo ? " hero-video-responsive" : ""}`} 
       style={{
         minHeight: `${heightVh}vh`,
         ["--fullbleed-overlay" as any]: overlayOpacity,
         ["--hero-panel-width" as any]: `${panel.width}%`,
         ["--hero-panel-inset" as any]: `${panel.inset}px`,
+        ["--hero-mobile-theme" as any]: themeHex,
+        ["--hero-mobile-ink" as any]: panelInk,
       }}
     >
-      {item.mediaType === "video" ? <HeroVideoMedia key={item.id} item={item} theme={panelTheme}/> : (
+      <div className="hero-video-stage">
+      {isVideo ? <HeroVideoMedia key={item.id} item={item} theme={panelTheme}/> : (
         <div className="cms-fullbleed-media"><HeroSlider item={item} fallbackImage="" className="cms-fullbleed-slider"/></div>
       )}
 
@@ -894,7 +902,8 @@ function FullBleedHero({
           </Link>
         ) : null}
       </div>
-      {hasPanel && <HeroRightPanel config={panel} theme={panelTheme} products={products} navigation={navigation} editorialTypography={editorialTypography} />}
+      </div>
+      {hasPanel && <div className={`hero-video-category-stage${panel.background==="TRANSPARENT"?" hero-video-category-transparent":""}`}><HeroRightPanel config={panel} theme={panelTheme} products={products} navigation={navigation} editorialTypography={editorialTypography} /></div>}
     </section>
   );
 }
@@ -1125,9 +1134,9 @@ function HeroVideoMedia({item,theme}:{item:HomepageItem;theme:string}) {
   const groupWidth=natural&&dimensions.height&&maxWidth?Math.min(maxWidth,dimensions.height*sum+gaps):maxWidth||`${c.width}%`;
   const background=c.background==="custom"?c.backgroundColor:c.background==="transparent"?"transparent":theme||"#f5efe8";
   return <>
-    <div className="cms-fullbleed-media" ref={area} style={{background,display:"flex",alignItems:"center",justifyContent:c.align==="left"?"flex-start":c.align==="right"?"flex-end":"center"}}>
-      <div style={{width:groupWidth,maxWidth:"100%",height:"100%",minWidth:0,display:"grid",gridTemplateColumns:shown.map((_,i)=>`minmax(0,${natural?weights[i]:1}fr)`).join(" "),gap:c.gap,alignItems:"center"}}>
-        {shown.map(({url,index})=><div key={`${index}:${url}`} style={{height:natural&&dimensions.width&&dimensions.height?Math.min(dimensions.height,Math.max(0,(Number(groupWidth)-gaps)/sum)):"100%",minWidth:0,overflow:"hidden",position:"relative"}}>
+    <div className="cms-fullbleed-media hero-video-media" data-mobile-mode={c.mobile} ref={area} style={{background,display:"flex",alignItems:"center",justifyContent:c.align==="left"?"flex-start":c.align==="right"?"flex-end":"center"}}>
+      <div className="hero-video-group" style={{width:groupWidth,maxWidth:"100%",height:"100%",minWidth:0,display:"grid",gridTemplateColumns:shown.map((_,i)=>`minmax(0,${natural?weights[i]:1}fr)`).join(" "),gap:c.gap,alignItems:"center"}}>
+        {shown.map(({url,index})=><div className="hero-video-cell" key={`${index}:${url}`} style={{height:natural&&dimensions.width&&dimensions.height?Math.min(dimensions.height,Math.max(0,(Number(groupWidth)-gaps)/sum)):"100%",minWidth:0,overflow:"hidden",position:"relative"}}>
           <video ref={el=>{videos.current[index]=el;}} src={url} autoPlay muted loop playsInline preload="metadata" onLoadedMetadata={e=>{const v=e.currentTarget;if(v.videoWidth&&v.videoHeight)setRatios(old=>({...old,[url]:v.videoWidth/v.videoHeight}));}} onError={e=>{e.currentTarget.muted=true;}} style={{display:"block",width:"100%",height:"100%",objectFit:natural||c.fit==="contain"?"contain":"cover",position:"absolute",inset:0}}/>
         </div>)}
       </div>
