@@ -132,3 +132,30 @@
     display: grid;
   }
 }
+
+@media (min-width: 768px) {
+  .hero-right-panel.hp-layout-rail.hp-results-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: start;
+    gap: 10px;
+    width: min(560px, 55vw);
+  }
+  .hp-layout-rail.hp-results-open .hp-category-rows {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .hp-layout-rail.hp-results-open .hp-results {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--the1970-surface, #f4efe7);
+    color: var(--the1970-surface-text, #191916);
+  }
+  .hp-layout-rail .hp-results-header { flex-wrap: wrap; }
+  .hp-layout-rail .hp-masonry { column-count: 2; }
+}
