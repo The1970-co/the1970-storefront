@@ -11,7 +11,7 @@ import RLGallery from "./RLGallery";
 import { optimizedImage, imageSrcSet } from "./pdp-gallery-image";
 import {sizeValue,displayMeasurement,detailCopyStyle,detailLines,detailSectionTitle,type DetailLanguage,DETAIL_FONTS,introductionFromLegacy,type ProductDetailInfo} from "@/lib/size-guide";
 import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNode } from "react";
-import { DEFAULT_DETAIL_OPTIONS, DEFAULT_PRODUCT_BOTTOM, normalizeProductBottom, normalizeDetailConfig, type ProductDetailBottom, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
+import { DEFAULT_DETAIL_OPTIONS, DEFAULT_PRODUCT_BOTTOM, footerLinks, normalizeProductBottom, normalizeDetailConfig, type ProductDetailBottom, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
 
 type Variant = {
   id: string;
@@ -190,7 +190,7 @@ export default function ProductDetailClient({
   const images = product.images?.length ? product.images : product.imageUrl ? [{url:product.imageUrl,alt:product.name}] : [];
   const layoutStyle = {
     "--pdp-width": `${Math.round(options.maxWidth*(options.layout==="COMPACT"?Math.min(options.compactWidth??100,80):options.compactWidth??100)/100)}px`, "--pdp-hero": `${options.heroWidth}%`, "--pdp-gap": `${options.gap}px`,
-    "--pdp-cols": options.imageColumns, "--pdp-ratio": options.imageRatio === "SQUARE" ? "1 / 1" : options.imageRatio === "PORTRAIT" ? "4 / 5" : "auto",
+    "--pdp-info-width": `${options.infoWidth??100}%`, "--pdp-cols": options.imageColumns, "--pdp-ratio": options.imageRatio === "SQUARE" ? "1 / 1" : options.imageRatio === "PORTRAIT" ? "4 / 5" : "auto",
     "--pdp-title": `${options.titleSize}px`, "--pdp-font": options.informationFont ? DETAIL_FONTS[options.informationFont] : options.font === "SERIF" ? "Georgia, serif" : "Arial, Helvetica, sans-serif",
     "--pdp-related-cols": Math.min(4,options.relatedColumns), "--pdp-related-tablet": Math.min(4,options.relatedColumns), "--pdp-mobile-cols": Math.min(2,options.imageColumns),
   } as CSSProperties;
@@ -592,19 +592,24 @@ export default function ProductDetailClient({
               : <img src={bottom.mediaUrl} alt={bottom.mediaAlt} loading="lazy" decoding="async"/>}
           </section>}
           {bottom.recentEnabled && <ProductRail title={t("Đã xem gần đây","Recently viewed")} language={language} columns={bottom.columns} items={recent}/>}
-          <footer className="pdp-bottom-footer">
-            <div><strong>THE 1970</strong><p>{t("Trang phục nam The 1970","The 1970 menswear")}</p></div>
-            <div><h2>{t("Hỗ trợ khách hàng","Customer care")}</h2>
-              <a href="#pdp-shipping" onClick={()=>{const node=document.getElementById("pdp-shipping");if(node instanceof HTMLDetailsElement)node.open=true;}}>{t("Giao hàng & đổi trả","Shipping & returns")}</a>
-              <Link href="/account/orders">{t("Lịch sử đơn hàng","Order history")}</Link>
-              {bottom.contactUrl&&<a href={bottom.contactUrl}>{t("Liên hệ","Contact")}</a>}
+          <footer className="pdp-detailed-footer">
+            <div className="pdp-footer-columns">
+              {bottom.footerColumns.map((column,index)=><section key={index}>
+                <h2>{t(column.titleVi,column.titleEn||column.titleVi)}</h2>
+                {footerLinks(column.links).map((link,index)=><a key={index} href={link.href}
+                  onClick={()=>{if(link.href==="#pdp-shipping"){const node=document.getElementById("pdp-shipping");if(node instanceof HTMLDetailsElement)node.open=true;}}}>{t(link.vi,link.en||link.vi)}</a>)}
+              </section>)}
+              <section><h2>THE 1970</h2><p>{t(bottom.footerNoteVi,bottom.footerNoteEn)}</p>
+                {bottom.contactUrl&&<a className="pdp-footer-contact" href={bottom.contactUrl}>{t("Liên hệ với chúng tôi","Contact us")} →</a>}
+              </section>
             </div>
-            <div><h2>{t("Khám phá","Explore")}</h2>
-              <Link href="/">{t("Trang chủ","Home")}</Link>
-              <Link href="/collections/all">{t("Tất cả sản phẩm","Shop all")}</Link>
-              <Link href="/account">{t("Tài khoản","My account")}</Link>
+            {bottom.socialLinks&&<nav className="pdp-footer-social" aria-label={t("Mạng xã hội","Social media")}>
+              {footerLinks(bottom.socialLinks).map((link,index)=><a key={index} href={link.href}>{t(link.vi,link.en||link.vi)}</a>)}
+            </nav>}
+            <div className="pdp-footer-legal">
+              {footerLinks(bottom.legalLinks).map((link,index)=><a key={index} href={link.href}>{t(link.vi,link.en||link.vi)}</a>)}
+              <p>{bottom.copyright}</p>
             </div>
-            <p className="pdp-bottom-copyright">© THE 1970</p>
           </footer>
         </div>
         {sticky&&stickyVisible&&!drawer&&!cartOpen?<div className="pdp-rl-sticky"><button type="button" disabled={!productHasStock} onClick={stickyAdd}>{productHasStock?t("THÊM VÀO GIỎ","ADD TO BAG"):t("HẾT HÀNG","OUT OF STOCK")}</button></div>:null}
