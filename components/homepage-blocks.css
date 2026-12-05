@@ -1,0 +1,27 @@
+/* Grid items keep margins from collapsing into neighboring blocks. */
+.homepage-block-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.homepage-block,
+.homepage-block-inner,
+.homepage-block-content {
+  display: flow-root;
+  min-width: 0;
+}
+.homepage-block .the1970-editorial-grid {
+  gap: var(--home-hero-column-gap, 0px);
+}
+.homepage-block .editorial-mini-grid {
+  gap: var(--home-hero-card-gap, 0px);
+}
+@media (min-width: 992px) {
+  .homepage-block .the1970-editorial-grid {
+    grid-template-columns: minmax(0, var(--home-hero-left, 57fr)) minmax(0, var(--home-hero-right, 43fr));
+  }
+  .homepage-block .the1970-editorial-grid[data-single-column="true"] { grid-template-columns: minmax(0, 1fr); }
+  .homepage-block .editorial-side { grid-template-rows: minmax(0, 1fr); }
+  .homepage-block .editorial-side:has(> .editorial-intro):has(> .editorial-mini-grid) {
+    grid-template-rows: var(--home-hero-intro-height, 22%) minmax(0, 1fr);
+  }
+}

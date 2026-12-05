@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import "./homepage-blocks.css";
 import "./hero-video-mobile.css";
 import { homepageEnglish } from "@/lib/homepage-language";
 import type { StorefrontLanguage } from "@/lib/storefront-language";
@@ -220,6 +221,61 @@ function secondImage(item: HomepageItem | null | undefined) {
   return images[1]?.url || images[0]?.url || "";
 }
 
+type HomeBlockSettings = HomepageConfig["blocks"][number]["settings"];
+
+function homeNumber(value: unknown, fallback: number, min: number, max: number) {
+  const parsed=typeof value==="number" || (typeof value==="string" && value.trim()) ? Number(value) : NaN;
+  return Number.isFinite(parsed) ? Math.max(min,Math.min(max,parsed)) : fallback;
+}
+
+function isVisibleHomeItem(item: HomepageItem) {
+  return (item as HeroVideoItem).enabled!==false;
+}
+
+function homeBlockMargin(settings: HomeBlockSettings): CSSProperties {
+  return {
+    marginTop:homeNumber(settings?.marginTopPx,0,0,240),
+    marginRight:homeNumber(settings?.marginRightPx,0,0,240),
+    marginBottom:homeNumber(settings?.marginBottomPx,0,0,240),
+    marginLeft:homeNumber(settings?.marginLeftPx,0,0,240),
+  };
+}
+
+function homeBlockBox(settings: HomeBlockSettings): CSSProperties {
+  const maxWidth=homeNumber(settings?.maxWidthPx,0,0,2400);
+  const borderWidth=homeNumber(settings?.borderWidthPx,0,0,12);
+  const radius=homeNumber(settings?.radiusPct,0,0,50);
+  const align=settings?.containerAlign;
+  const shadow=settings?.shadow;
+  const safeColor=(value:unknown)=>typeof value==="string" && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim()) ? value.trim() : undefined;
+  return {
+    maxWidth:maxWidth || undefined,
+    marginLeft:maxWidth && align!=="LEFT"?"auto":undefined,
+    marginRight:maxWidth && align!=="RIGHT"?"auto":undefined,
+    paddingTop:homeNumber(settings?.paddingTopPx,0,0,240),
+    paddingRight:homeNumber(settings?.paddingRightPx,0,0,240),
+    paddingBottom:homeNumber(settings?.paddingBottomPx,0,0,240),
+    paddingLeft:homeNumber(settings?.paddingLeftPx,0,0,240),
+    opacity:settings?.opacityPct===undefined ? undefined : homeNumber(settings.opacityPct,100,0,100)/100,
+    backgroundColor:safeColor(settings?.backgroundColor),
+    borderRadius:radius?`${radius}%`:undefined,
+    border:borderWidth?`${borderWidth}px solid ${safeColor(settings?.borderColor)||"#d9d2c8"}`:undefined,
+    boxShadow:shadow==="SOFT"?"0 4px 12px #0002":shadow==="MEDIUM"?"0 8px 22px #0003":shadow==="STRONG"?"0 12px 32px #0005":undefined,
+    overflow:settings?.overflow==="VISIBLE"?"visible":settings?.overflow==="CLIP"||radius?"clip":undefined,
+  };
+}
+
+function homeSplitStyle(settings: HomeBlockSettings): CSSProperties {
+  const left=homeNumber(settings?.leftColumnPct,57,35,75);
+  return {
+    "--home-hero-left":`${left}fr`,
+    "--home-hero-right":`${100-left}fr`,
+    "--home-hero-column-gap":`${homeNumber(settings?.columnGapPx,0,0,120)}px`,
+    "--home-hero-card-gap":`${homeNumber(settings?.cardGapPx,0,0,80)}px`,
+    "--home-hero-intro-height":`${homeNumber(settings?.introHeightPct,22,10,55)}%`,
+  } as CSSProperties;
+}
+
 export default function StorefrontHomeClient({
   products,
   homepage,
@@ -250,18 +306,18 @@ export default function StorefrontHomeClient({
     useState<HomepageConfig | null>(homepage);
 
   useEffect(() => {
-    const nodes = document.querySelectorAll(".fade-up");
+    const nodes = document.querySelectorAll(".fade-up, .homepage-block-content.cms-reveal");
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) entry.target.classList.add("show");
         });
       },
-      { threshold: 0.14 },
+      { threshold: 0.01 },
     );
     nodes.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, []);
+  }, [previewHomepage, homepage]);
 
 
   useEffect(() => {
@@ -322,7 +378,7 @@ export default function StorefrontHomeClient({
         typeof block.settings?.viewAllLabelVi==="string"?block.settings.viewAllLabelVi:"",
         block.settings?.viewAllLabelEn
       )},
-      items:block.items.map(item=>({
+      items:(block.items??[]).map(item=>({
         ...item,
         titleVi:homepageEnglish(item.titleVi||"",item.titleEn),
         subtitleVi:homepageEnglish(item.subtitleVi||"",item.subtitleEn),
@@ -333,81 +389,36 @@ export default function StorefrontHomeClient({
     })),
   } : currentHomepage;
 
-  const fullBleedBlock =
-    effectiveHomepage?.blocks?.find(
-      (block) => block.enabled && block.type === "FULL_BLEED_HERO" && block.items?.some(item => (item as HeroVideoItem).enabled !== false),
-    ) || null;
+  const visibleBlocks=(effectiveHomepage?.blocks??[]).filter(block=>block.enabled!==false);
+  const panelBlock=visibleBlocks.find(block=>block.type==="FULL_BLEED_HERO" && block.items?.some(isVisibleHomeItem));
+  const referenceCard=visibleBlocks.find(block=>block.type==="HERO_SPLIT")?.items?.slice(2,6).find(item=>isVisibleHomeItem(item)&&Boolean(item.titleVi?.trim()));
+  const editorialTypography=referenceCard ? editorialHeroTypography(referenceCard) : undefined;
 
-  const fullBleedItem = fullBleedBlock?.items?.find(item => (item as HeroVideoItem).enabled !== false) || null;
-
-  const heroBlock =
-    effectiveHomepage?.blocks?.find(
-      (block) => block.enabled && block.type === "HERO_SPLIT",
-    ) || null;
-
-  // HERO_SPLIT mapping theo đúng editor:
-  // 1 = hero lớn trái
-  // 2 = intro phải trên
-  // 3–6 = các thẻ nhỏ bên phải
-  const heroItem = heroBlock?.items?.[0] || null;
-  const introItem = heroBlock?.items?.[1] || null;
-  const miniItems = (heroBlock?.items || []).slice(2, 6);
-  const referenceCard = miniItems.find(item => Boolean(item.titleVi?.trim()));
-  const editorialTypography = referenceCard ? editorialHeroTypography(referenceCard) : undefined;
-
-  const cardRowBlock =
-    effectiveHomepage?.blocks?.find(
-      (block) => block.enabled && block.type === "CARD_ROW",
-    ) || null;
-
-  const cardRowItems = cardRowBlock?.items || [];
-
-  const storyWideBlock =
-    effectiveHomepage?.blocks?.find(
-      (block) => block.enabled && block.type === "STORY_WIDE",
-    ) || null;
-
-  const storyWideItem = storyWideBlock?.items?.[0] || null;
-
-  const storySplitBlock =
-    effectiveHomepage?.blocks?.find(
-      (block) => block.enabled && block.type === "STORY_SPLIT",
-    ) || null;
-
-  const storySplitItems = storySplitBlock?.items || [];
-
-  const productGridBlock =
-    effectiveHomepage?.blocks?.find(
-      (block) =>
-        block.enabled &&
-        block.type === "PRODUCT_GRID" &&
-        block.settings?.kind !== "MIX_SET_BANNER",
-    ) || null;
-
-  const productLimit = Math.max(
-    1,
-    Math.min(24, Number(productGridBlock?.settings?.limit || 8)),
-  );
-
-  return (
-    <>
-      <main>
-        {fullBleedItem ? (
+  function renderBlock(block: HomepageConfig["blocks"][number]) {
+    const blockItems=block.items??[];
+    switch(block.type){
+      case "FULL_BLEED_HERO": {
+        const fullBleedItem=blockItems.find(isVisibleHomeItem);
+        return fullBleedItem ? (
           <FullBleedHero
             item={fullBleedItem}
-            settings={fullBleedBlock?.settings || {}}
-            panel={panel}
+            settings={block.settings || {}}
+            panel={block===panelBlock ? panel : {...panel,enabled:false}}
             panelTheme={panelTheme}
             language={language}
             editorialTypography={editorialTypography}
             navigation={navigation}
             products={products}
           />
-        ) : null}
-
-        {heroBlock ? (
+        ) : null;
+      }
+      case "HERO_SPLIT": {
+        const heroItem=blockItems[0] && isVisibleHomeItem(blockItems[0]) ? blockItems[0] : null;
+        const introItem=blockItems[1] && isVisibleHomeItem(blockItems[1]) ? blockItems[1] : null;
+        const miniItems=blockItems.slice(2,6).filter(isVisibleHomeItem);
+        return heroItem || introItem || miniItems.length ? (
           <section className="the1970-editorial">
-            <div className="the1970-editorial-grid">
+            <div className="the1970-editorial-grid" data-single-column={(!heroItem || (!introItem&&!miniItems.length))?"true":undefined} style={homeSplitStyle(block.settings)}>
               {heroItem ? (
                 <div className="editorial-hero">
                   <HeroSlider item={heroItem} fallbackImage="" className="editorial-hero-image" />
@@ -472,7 +483,7 @@ export default function StorefrontHomeClient({
                 </div>
               ) : null}
 
-              <div className="editorial-side">
+              {(introItem || miniItems.length>0) && <div className="editorial-side">
                 {introItem ? (
                   <div className="editorial-intro has-bg">
                     {introItem.images?.some((image) =>
@@ -600,12 +611,14 @@ export default function StorefrontHomeClient({
                     })}
                   </div>
                 ) : null}
-              </div>
+              </div>}
             </div>
           </section>
-        ) : null}
-
-        {cardRowItems.some(
+        ) : null;
+      }
+      case "CARD_ROW": {
+        const cardRowItems=blockItems.filter(isVisibleHomeItem);
+        return cardRowItems.some(
           (item) => firstImage(item) || item.titleVi || item.ctaVi,
         ) ? (
           <section className="the1970-featured-row fade-up">
@@ -626,9 +639,11 @@ export default function StorefrontHomeClient({
               })}
             </div>
           </section>
-        ) : null}
-
-        {storyWideItem &&
+        ) : null;
+      }
+      case "STORY_WIDE": {
+        const storyWideItem=blockItems.find(isVisibleHomeItem);
+        return storyWideItem &&
         (firstImage(storyWideItem) ||
           storyWideItem.subtitleVi ||
           storyWideItem.titleVi ||
@@ -678,9 +693,11 @@ export default function StorefrontHomeClient({
               ) : null}
             </Link>
           </section>
-        ) : null}
-
-        {storySplitItems.some(
+        ) : null;
+      }
+      case "STORY_SPLIT": {
+        const storySplitItems=blockItems.filter(isVisibleHomeItem);
+        return storySplitItems.some(
           (item) =>
             firstImage(item) ||
             item.subtitleVi ||
@@ -710,30 +727,32 @@ export default function StorefrontHomeClient({
               );
             })}
           </section>
-        ) : null}
-
-        {productGridBlock ? (
+        ) : null;
+      }
+      case "PRODUCT_GRID": {
+        const productLimit=homeNumber(block.settings?.limit,8,1,24);
+        return block.settings?.kind!=="MIX_SET_BANNER" ? (
           <section className="the1970-products-section fade-up">
-            {(productGridBlock.titleVi ||
-              productGridBlock.settings?.viewAllLabelVi) ? (
+            {(block.titleVi ||
+              block.settings?.viewAllLabelVi) ? (
               <div className="the1970-products-head">
-                {productGridBlock.titleVi ? (
+                {block.titleVi ? (
                   <div className="the1970-products-title">
                     <span />
-                    <h2>{productGridBlock.titleVi}</h2>
+                    <h2>{block.titleVi}</h2>
                     <span />
                   </div>
                 ) : <div />}
 
-                {productGridBlock.settings?.viewAllLabelVi ? (
+                {block.settings?.viewAllLabelVi ? (
                   <Link
                     href={
-                      productGridBlock.settings?.viewAllLink ||
+                      block.settings?.viewAllLink ||
                       "/collections/all"
                     }
                     className="the1970-products-viewall"
                   >
-                    {productGridBlock.settings.viewAllLabelVi}
+                    {block.settings.viewAllLabelVi}
                   </Link>
                 ) : null}
               </div>
@@ -825,7 +844,27 @@ export default function StorefrontHomeClient({
               ))}
             </div>
           </section>
-        ) : null}
+        ) : null;
+      }
+      default: return null;
+    }
+  }
+
+  return (
+    <>
+      <main className="homepage-block-stack">
+        {visibleBlocks.map(block=>{
+          const content=renderBlock(block);
+          if(content===null)return null;
+          const settings=block.settings;
+          const animation=settings?.enterAnimation;
+          const reveal=animation==="FADE"?"cms-reveal cms-anim-fade":animation==="FADE_UP"?"cms-reveal cms-anim-fade-up":animation==="ZOOM_IN"?"cms-reveal cms-anim-zoom-in":"";
+          const hover=settings?.hoverEffect;
+          const hoverClass=hover==="LIFT"?"cms-hover-lift":hover==="ZOOM"?"cms-hover-zoom":hover==="BRIGHTEN"?"cms-hover-brighten":"";
+          return <div key={block.id} className="homepage-block" data-homepage-block={block.id} style={homeBlockMargin(settings)}>
+            <div className="homepage-block-inner" style={homeBlockBox(settings)}><div className={`homepage-block-content ${reveal} ${hoverClass}`}>{content}</div></div>
+          </div>;
+        })}
       </main>
 
       <div className={`quickview-modal${quick ? " open" : ""}`} aria-hidden={!quick}>
