@@ -8,6 +8,7 @@ import "./product-detail-refined.css";
 import "./product-detail-rl.css";
 import "./product-detail-bottom.css";
 import RLGallery from "./RLGallery";
+import ProductImageZoomTarget from "./ProductImageZoomTarget";
 import { optimizedImage, imageSrcSet } from "./pdp-gallery-image";
 import {sizeValue,displayMeasurement,detailCopyStyle,detailLines,detailSectionTitle,type DetailLanguage,DETAIL_FONTS,introductionFromLegacy,type ProductDetailInfo} from "@/lib/size-guide";
 import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNode } from "react";
@@ -355,7 +356,7 @@ export default function ProductDetailClient({
             {(editorial ? images.slice(0,1) : images).map((image,index)=>(
               <figure className={`ts-pdp-image ts-pdp-image-${(index % 4)+1}${options.imageRatio === "NATURAL" ? " pdp-hero-natural" : ""}`} key={`${image.url}-${index}`}>
                 <DetailImage image={image} name={product.name} index={index} priority={index===0} hero={editorial}/>
-                {options.galleryZoom!==false && <button type="button" className="pdp-photo-plus" aria-label={t("Xem ảnh nét","View high-resolution image")} onClick={()=>openPhoto(index)}>+</button>}
+                {options.galleryZoom!==false && <ProductImageZoomTarget label={t("Xem ảnh nét","View high-resolution image")} onZoom={()=>openPhoto(index)}/>}
                 {index===0 ? <div className="pdp-spin360-overlay"><ProductSpin360 spin={product.spin360} name={product.name}/></div> : null}
               </figure>
             ))}
@@ -573,7 +574,7 @@ export default function ProductDetailClient({
           </aside>
         </div>
 
-        {editorial && images.length>1 ? <section className={`pdp-editorial-images ${options.imageRatio==="NATURAL"?"pdp-natural":""}`} aria-label={t("Ảnh chi tiết sản phẩm","Product detail images")}>{images.slice(1).map((image,index)=><figure key={`${image.url}-${index}`}><DetailImage image={image} name={product.name} index={index+1}/></figure>)}</section>:null}
+        {editorial && images.length>1 ? <section className={`pdp-editorial-images ${options.imageRatio==="NATURAL"?"pdp-natural":""}`} aria-label={t("Ảnh chi tiết sản phẩm","Product detail images")}>{images.slice(1).map((image,index)=><figure key={`${image.url}-${index}`} style={{position:"relative"}}><DetailImage image={image} name={product.name} index={index+1}/>{options.galleryZoom!==false && <ProductImageZoomTarget label={t("Xem ảnh nét","View high-resolution image")} onZoom={()=>openPhoto(index+1)}/>}</figure>)}</section>:null}
 
         {(options.productVideoEnabled??rl)&&detail.videoUrl&&/^https:\/\//i.test(detail.videoUrl)?<section className="pdp-rl-extra"><h2>{t("Khám phá sản phẩm","Explore the product")}</h2><video src={detail.videoUrl} controls playsInline preload="metadata" /></section>:null}
         <div className="pdp-bottom">

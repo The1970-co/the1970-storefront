@@ -1,0 +1,36 @@
+.ts-pdp button.pdp-image-zoom-target {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  display:block;
+  width:100%;
+  height:100%;
+  min-width:0;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  appearance:none;
+  cursor:crosshair;
+  cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 6v20M6 16h20' stroke='%23222' stroke-width='3' fill='none'/%3E%3Cpath d='M16 6v20M6 16h20' stroke='white' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") 16 16,crosshair;
+}
+.ts-pdp button.pdp-image-zoom-target:hover,
+.ts-pdp button.pdp-image-zoom-target:active {background:transparent;box-shadow:none;}
+.ts-pdp .pdp-image-zoom-target span {display:none;}
+.ts-pdp .pdp-image-zoom-target:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:-3px;
+}
+@media (hover:none), (pointer:coarse) {
+  .ts-pdp .pdp-image-zoom-target span {
+    display:block;
+    position:absolute;
+    left:12px;
+    top:12px;
+    color:#fff;
+    text-shadow:0 1px 3px #222;
+    font:300 28px/1 Arial,sans-serif;
+  }
+}
