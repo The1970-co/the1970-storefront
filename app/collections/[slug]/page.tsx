@@ -1,3 +1,5 @@
+import { storefrontLanguage } from "@/lib/storefront-language-server";
+import { productNameForLanguage } from "@/lib/localized-product-name";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { collectionPath, siteOrigin, validSlug } from "@/lib/storefront-url";
@@ -28,7 +30,7 @@ export default async function Collection({
   const { slug: rawSlug } = await params;
   const slug = normalizeCollectionSlug(rawSlug);
 
-  const h = await headers();
+  const [h,language]=await Promise.all([headers(),storefrontLanguage()]);
   const market = marketFromHost(h.get("host") || "");
 
   let products = await getProducts(market.code);
@@ -60,7 +62,7 @@ export default async function Collection({
         {products.map((product) => (
           <ProductCard
             key={product.id}
-            p={product}
+            p={{...product,name:productNameForLanguage(product,language)}}
             market={market.code}
           />
         ))}

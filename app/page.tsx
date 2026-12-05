@@ -1,3 +1,5 @@
+import { storefrontLanguage } from "@/lib/storefront-language-server";
+import { productNameForLanguage } from "@/lib/localized-product-name";
 import { publicSeoRequest } from "@/lib/storefront-public-seo";
 import { headers } from "next/headers";
 import { getProducts } from "@/lib/core-api";
@@ -28,7 +30,7 @@ function resolveHomepageMarket(hostValue: string) {
 }
 
 export default async function HomePage() {
-  const h = await headers();
+  const [h,language]=await Promise.all([headers(),storefrontLanguage()]);
   const host = h.get("host") || "";
 
   const detectedMarket = marketFromHost(host);
@@ -69,8 +71,8 @@ export default async function HomePage() {
     return {
       id: p.id,
       slug: p.slug,
-      name: p.name,
-      description: p.description,
+      name: productNameForLanguage(p,language),
+      description: language==="en" && "descriptionEn" in p && typeof p.descriptionEn==="string" && p.descriptionEn.trim() ? p.descriptionEn : p.description,
       imageUrl: p.imageUrl,
       spin360: p.spin360,
       category: p.category,
@@ -87,6 +89,7 @@ export default async function HomePage() {
       products={products}
       homepage={homepage}
       navigation={navigation}
+      language={language}
     />
   );
 }

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import "./hero-video-mobile.css";
+import { homepageEnglish } from "@/lib/homepage-language";
+import type { StorefrontLanguage } from "@/lib/storefront-language";
 import HeroRightPanel from "@/components/HeroRightPanel";
 import { normalizeHeroPanel, type HeroPanelConfig, type HeroTypography } from "@/lib/hero-panel";
 import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
@@ -222,11 +224,14 @@ export default function StorefrontHomeClient({
   products,
   homepage,
   navigation,
+  language="vi",
 }: {
+  language?: StorefrontLanguage;
   products: HomeProduct[];
   homepage: HomepageConfig | null;
   navigation?: unknown;
 }) {
+  const t=(vi:string,en:string)=>language==="en"?en:vi;
   const [quick, setQuick] = useState<HomeProduct | null>(null);
   const navSettings = (navigation as {settings?: {heroPanel?:unknown;siteBackgroundColor?:string}} | null)?.settings;
   const [heroPreview,setHeroPreview] = useState<{panel:HeroPanelConfig;theme:string}|null>(null);
@@ -306,7 +311,27 @@ export default function StorefrontHomeClient({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const effectiveHomepage = previewHomepage || homepage;
+  const currentHomepage = previewHomepage || homepage;
+  // Select display text at render time so CMS edits and language toggles use the same content.
+  const effectiveHomepage: HomepageConfig | null = language==="en" && currentHomepage ? {
+    ...currentHomepage,
+    blocks: currentHomepage.blocks.map(block=>({
+      ...block,
+      titleVi:homepageEnglish(block.titleVi||"",block.titleEn),
+      settings:{...block.settings,viewAllLabelVi:homepageEnglish(
+        typeof block.settings?.viewAllLabelVi==="string"?block.settings.viewAllLabelVi:"",
+        block.settings?.viewAllLabelEn
+      )},
+      items:block.items.map(item=>({
+        ...item,
+        titleVi:homepageEnglish(item.titleVi||"",item.titleEn),
+        subtitleVi:homepageEnglish(item.subtitleVi||"",item.subtitleEn),
+        bodyVi:homepageEnglish(item.bodyVi||"",item.bodyEn),
+        ctaVi:homepageEnglish(item.ctaVi||"",item.ctaEn),
+        images:item.images?.map(image=>({...image,altVi:homepageEnglish(image.altVi||"","altEn" in image?image.altEn:undefined)}))??[],
+      })),
+    })),
+  } : currentHomepage;
 
   const fullBleedBlock =
     effectiveHomepage?.blocks?.find(
@@ -373,6 +398,7 @@ export default function StorefrontHomeClient({
             settings={fullBleedBlock?.settings || {}}
             panel={panel}
             panelTheme={panelTheme}
+            language={language}
             editorialTypography={editorialTypography}
             navigation={navigation}
             products={products}
@@ -757,7 +783,7 @@ export default function StorefrontHomeClient({
                           className="btn-buy"
                           href={`/products/${p.slug}`}
                         >
-                          Chọn size
+                          {t("Chọn size","Choose size")}
                         </Link>
                       ) : (
                         <button
@@ -765,7 +791,7 @@ export default function StorefrontHomeClient({
                           className="btn-buy"
                           disabled
                         >
-                          Hết hàng
+                          {t("Hết hàng","Sold out")}
                         </button>
                       )}
                       <ProductSpin360 spin={p.spin360} name={p.name} compact />
@@ -780,7 +806,7 @@ export default function StorefrontHomeClient({
                       <h3>{p.name}</h3>
 
                       {p.color || p.category ? (
-                        <p>{p.color || p.category}</p>
+                        <p>{language==="en"?homepageEnglish(p.color||p.category||""):p.color||p.category}</p>
                       ) : null}
 
                       <div className="product-bottom">
@@ -791,7 +817,7 @@ export default function StorefrontHomeClient({
                       </div>
 
                       <div className="the1970-home-product-stock">
-                        {p.inStock ? "Còn hàng" : "Hết hàng"}
+                        {p.inStock ? t("Còn hàng","In stock") : t("Hết hàng","Sold out")}
                       </div>
                     </div>
                   </Link>
@@ -803,7 +829,7 @@ export default function StorefrontHomeClient({
       </main>
 
       <div className={`quickview-modal${quick ? " open" : ""}`} aria-hidden={!quick}>
-        <button className="quickview-backdrop" type="button" aria-label="Đóng" onClick={() => setQuick(null)} />
+        <button className="quickview-backdrop" type="button" aria-label={t("Đóng","Close")} onClick={() => setQuick(null)} />
         {quick ? (
           <div className="quickview-panel">
             <button className="quickview-close" type="button" onClick={() => setQuick(null)}>×</button>
@@ -815,20 +841,20 @@ export default function StorefrontHomeClient({
               <div className="quickview-info">
                 <div className="quickview-kicker">THE 1970</div>
                 <h2>{quick.name}</h2>
-                <div className="quickview-color">{quick.color || quick.category || ""}</div>
+                <div className="quickview-color">{language==="en"?homepageEnglish(quick.color||quick.category||""):quick.color||quick.category||""}</div>
                 <div className="quickview-price">{formatPrice(quick.price)}</div>
                 <p className="quickview-desc">{quick.description || ""}</p>
                 <div className="quickview-actions">
                   {quick.inStock ? (
                     <Link className="quickview-addcart" href={`/products/${quick.slug}`}>
-                      Chọn màu / size
+                      {t("Chọn màu / size","Choose color / size")}
                     </Link>
                   ) : (
                     <button className="quickview-addcart" type="button" disabled>
-                      Hết hàng
+                      {t("Hết hàng","Sold out")}
                     </button>
                   )}
-                  <Link className="quickview-link" href={`/products/${quick.slug}`}>Xem chi tiết</Link>
+                  <Link className="quickview-link" href={`/products/${quick.slug}`}>{t("Xem chi tiết","View details")}</Link>
                 </div>
               </div>
             </div>
@@ -844,10 +870,11 @@ export default function StorefrontHomeClient({
 function FullBleedHero({
   item,
   settings,
-  panel, panelTheme, navigation, products, editorialTypography,
+  panel, panelTheme, navigation, products, editorialTypography, language,
 }: {
   item: HomepageItem;
   settings: Record<string, any>;
+  language: StorefrontLanguage;
   panel: HeroPanelConfig; panelTheme:string; navigation:unknown; products:HomeProduct[]; editorialTypography?:HeroTypography;
 }) {
   const heightVh = Math.max(45, Math.min(100, Number(settings?.heightVh || 82)));
@@ -863,13 +890,18 @@ function FullBleedHero({
         : "LEFT";
 
   const hasPanel=panel.enabled && panel.blocks.some(b=>b.enabled);
+  const panelBelow=hasPanel && panel.desktopLayout==="BAND";
+  const categoryPanel=hasPanel ? <div className={`hero-video-category-stage${panel.background==="TRANSPARENT"?" hero-video-category-transparent":""}`}>
+    <HeroRightPanel language={language} config={panel} theme={panelTheme} products={products} navigation={navigation} editorialTypography={editorialTypography}/>
+  </div> : null;
   const isVideo=item.mediaType === "video";
   const themeHex=/^#[0-9a-f]{6}$/i.test(panelTheme)?panelTheme:"#F4EFE7";
   const rgb=[1,3,5].map(i=>parseInt(themeHex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4));
   const panelInk=0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2]>0.179?"#191916":"#ffffff";
   return (
+    <>
     <section
-      className={`cms-fullbleed-hero align-${align.toLowerCase()}${hasPanel ? " hero-with-panel" : ""}${hasPanel && panel.mobileEnabled ? " hero-panel-mobile" : ""}${isVideo ? " hero-video-responsive" : ""}`} 
+      className={`cms-fullbleed-hero align-${align.toLowerCase()}${hasPanel && !panelBelow && panel.desktopLayout!=="RAIL" ? " hero-with-panel" : ""}${hasPanel && !panelBelow && panel.mobileEnabled ? " hero-panel-mobile" : ""}${isVideo ? " hero-video-responsive" : ""}`} 
       style={{
         minHeight: `${heightVh}vh`,
         ["--fullbleed-overlay" as any]: overlayOpacity,
@@ -904,8 +936,10 @@ function FullBleedHero({
         ) : null}
       </div>
       </div>
-      {hasPanel && <div className={`hero-video-category-stage${panel.background==="TRANSPARENT"?" hero-video-category-transparent":""}`}><HeroRightPanel config={panel} theme={panelTheme} products={products} navigation={navigation} editorialTypography={editorialTypography} /></div>}
+      {!panelBelow && categoryPanel}
     </section>
+    {panelBelow && <div className="hero-category-band">{categoryPanel}</div>}
+    </>
   );
 }
 

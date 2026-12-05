@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LANGUAGE_COOKIE, type StorefrontLanguage } from "@/lib/storefront-language";
 import { usePathname } from "next/navigation";
 import {
   type CSSProperties,
@@ -380,7 +381,28 @@ function isCurrentPath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export default function SiteHeader() {
+const EN_MENU: Record<string,string> = {
+  "áo phông":"T-shirts", "sơ mi":"Shirts", "quần":"Pants", "áo khoác":"Jackets",
+  "phụ kiện":"Accessories", "áo blazer, suit":"Blazers & Suits", "áo len":"Knitwear",
+  "giày":"Shoes", "balo, túi xách":"Bags & Backpacks",
+};
+
+export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage}) {
+  const english=language==="en";
+  const t=(vi:string,en:string)=>english?en:vi;
+  const navLabel=(vi:string,en:string="")=>{
+    if(!english)return vi||en;
+    const label=en.trim();
+    const fallback=EN_MENU[vi.trim().toLowerCase()];
+    return label && label.toLowerCase()!=="new menu" ? label : fallback||vi||label;
+  };
+  function switchLanguage(){
+    const next=english?"vi":"en";
+    document.cookie=`${LANGUAGE_COOKIE}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol==="https:"?"; Secure":""}`;
+    const url=new URL(window.location.href);
+    url.searchParams.delete("lang");
+    window.location.replace(url.toString());
+  }
   const pathname = usePathname();
   const rootRef = useRef<HTMLElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -658,7 +680,7 @@ export default function SiteHeader() {
             ref={navRef}
             className={isMobile ? "site-mainnav site-mobile-drawer is-mobile-open" : "site-mainnav"}
             style={isMobile ? headerStyle : undefined}
-            aria-label="Danh mục sản phẩm"
+            aria-label={t("Danh mục sản phẩm","Product categories")}
             aria-hidden={isMobile && !mobileOpen ? true : undefined}
             onBlur={onNavBlur}
           >
@@ -679,7 +701,7 @@ export default function SiteHeader() {
                     key={item.id}
                     onClick={closeMenu}
                   >
-                    {item.labelVi || item.labelEn}
+                    {navLabel(item.labelVi,item.labelEn)}
                   </Link>
                 );
               }
@@ -706,7 +728,7 @@ export default function SiteHeader() {
                     onClick={() => toggleMega(item.id)}
                     onFocus={() => openMega(item.id)}
                   >
-                    <span>{item.labelVi || item.labelEn}</span>
+                    <span>{navLabel(item.labelVi,item.labelEn)}</span>
                     <span className="site-nav-caret" aria-hidden="true" />
                   </button>
 
@@ -721,12 +743,12 @@ export default function SiteHeader() {
                       <div className="site-mega-copy">
                         <div className="site-mega-heading">
                           <div>
-                            <h2>{item.labelVi || item.labelEn}</h2>
+                            <h2>{navLabel(item.labelVi,item.labelEn)}</h2>
                             <Link
                               href={item.link || "/"}
                               onClick={closeMenu}
                             >
-                              Xem tất cả {item.labelVi || item.labelEn}
+                              {t("Xem tất cả","Shop all")} {navLabel(item.labelVi,item.labelEn)}
                             </Link>
                           </div>
                         </div>
@@ -737,7 +759,7 @@ export default function SiteHeader() {
                               className="site-mega-column"
                               key={column.id}
                             >
-                              <h3>{column.titleVi || column.titleEn}</h3>
+                              <h3>{navLabel(column.titleVi,column.titleEn)}</h3>
                               {column.links
                                 .filter((link) => link.enabled !== false)
                                 .map((link) => (
@@ -746,7 +768,7 @@ export default function SiteHeader() {
                                     key={link.id}
                                     onClick={closeMenu}
                                   >
-                                    {link.labelVi || link.labelEn}
+                                    {navLabel(link.labelVi,link.labelEn)}
                                   </Link>
                                 ))}
                             </div>
@@ -768,12 +790,10 @@ export default function SiteHeader() {
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={promo.imageUrl}
-                                alt={promo.titleVi || item.labelVi}
+                                alt={navLabel(promo.titleVi,promo.titleEn)||navLabel(item.labelVi,item.labelEn)}
                               />
                               <span>
-                                {promo.titleVi ||
-                                  promo.titleEn ||
-                                  item.labelVi}
+                                {navLabel(promo.titleVi,promo.titleEn)||navLabel(item.labelVi,item.labelEn)}
                               </span>
                             </Link>
                           ))}
@@ -812,7 +832,7 @@ export default function SiteHeader() {
           <button
             className="site-mobile-toggle"
             type="button"
-            aria-label={mobileOpen ? "Đóng menu" : "Mở menu"}
+            aria-label={mobileOpen ? t("Đóng menu","Close menu") : t("Mở menu","Open menu")}
             aria-expanded={mobileOpen}
             aria-controls={mobileOpen ? "site-main-navigation" : undefined}
             onClick={() => {
@@ -862,14 +882,14 @@ export default function SiteHeader() {
           {!isMobile ? navigationContent : null}
 
           <div className="site-header-actions">
-            <Link href="/collections/all">TÌM KIẾM</Link>
-            <span className="site-lang">ENG</span>
-            <Link href="/account" aria-label="Tài khoản" title="Tài khoản" className="site-account" onClick={closeMenu} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0,minHeight:44}}>
+            <Link href="/collections/all">{t("TÌM KIẾM","SEARCH")}</Link>
+            <button type="button" className="site-locale-toggle" style={{background:"none",border:0,padding:0,color:"inherit",font:"inherit",cursor:"pointer"}} onClick={switchLanguage} aria-label={t("Chuyển sang tiếng Anh","Switch to Vietnamese")}>{english?"VIE":"ENG"}</button>
+            <Link href="/account" aria-label={t("Tài khoản","Account")} title={t("Tài khoản","Account")} className="site-account" onClick={closeMenu} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0,minHeight:44}}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg>
             </Link>
             {websiteSettings.cartEnabled ? (
-              <Link className="site-bag" aria-label="Giỏ hàng" href="/cart" onClick={closeMenu}>
-                {isMobile ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-label="Giỏ hàng"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg> : "GIỎ HÀNG"}
+              <Link className="site-bag" aria-label={t("Giỏ hàng","Shopping bag")} href="/cart" onClick={closeMenu}>
+                {isMobile ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-label={t("Giỏ hàng","Shopping bag")}><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg> : t("GIỎ HÀNG","BAG")}
                 {cartCount > 0 ? <span>{cartCount}</span> : null}
               </Link>
             ) : null}

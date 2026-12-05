@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { storefrontLanguage } from "@/lib/storefront-language-server";
 import SiteHeader from "@/components/SiteHeader";
 import "./globals.css";
 import "./storefront-editorial.css";
@@ -13,15 +14,16 @@ export const metadata: Metadata = {
     "The 1970 — menswear inspired by vintage American style, refined for everyday wear.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const language=await storefrontLanguage();
   return (
-    <html lang="vi">
+    <html lang={language}>
       <body>
-        <SiteHeader />
+        <SiteHeader language={language} />
         {children}
       </body>
     </html>

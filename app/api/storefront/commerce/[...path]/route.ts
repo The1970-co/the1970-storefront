@@ -55,13 +55,14 @@ export async function GET(request: NextRequest, { params }: Context) {
 export async function POST(request: NextRequest, { params }: Context) {
   if (!safeOrigin(request)) return fail("Yêu cầu không hợp lệ.",403);
   const path = (await params).path.join("/");
-  if (path !== "orders" && path !== "payos/status") return fail("Không tìm thấy API.", 404);
+  if (path !== "orders" && path !== "payos/status" && path !== "quote/us") return fail("Không tìm thấy API.", 404);
   const raw = await request.text();
   if (raw.length > 128 * 1024) return fail("Dữ liệu đơn hàng quá lớn.", 413);
   try {
     const value = JSON.parse(raw);
     if (!value || typeof value !== "object" || Array.isArray(value)) return fail("Dữ liệu đơn hàng không hợp lệ.", 400);
   } catch { return fail("Dữ liệu đơn hàng không hợp lệ.", 400); }
+  if (path === "quote/us") return forward(path,"POST",raw);
   if (path === "payos/status") {
     // Receipt token authorizes only its own payment; never forward customer cookies here.
     if (raw.length > 1024) return fail("Dữ liệu không hợp lệ.",400);

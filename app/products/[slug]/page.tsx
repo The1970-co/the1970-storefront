@@ -1,10 +1,12 @@
+import { productNameForLanguage } from "@/lib/localized-product-name";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { productPath, siteOrigin, withQuery, validSlug, type QueryParams } from "@/lib/storefront-url";
 import { seoProduct, plainText } from "@/lib/storefront-public-seo";
+import { storefrontLanguage } from "@/lib/storefront-language-server";
 import ProductDetailClient from "@/components/ProductDetailClient";
 import { readProductDetailInfo } from "@/lib/size-guide";
-import { normalizeDetailConfig } from "@/lib/product-detail-layout";
+import { normalizeDetailConfig, optionsForPreset } from "@/lib/product-detail-presets";
 
 type AnyRecord = Record<string, any>;
 
@@ -21,7 +23,7 @@ function num(value: unknown) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function normalizeProduct(raw: AnyRecord) {
+function normalizeProduct(raw: AnyRecord,language: "vi"|"en"="vi") {
   const images: Array<{url:string;alt:string}> = Array.isArray(raw?.images)
     ? raw.images
         .map((x: AnyRecord) => ({
@@ -41,18 +43,20 @@ function normalizeProduct(raw: AnyRecord) {
   return {
     id: String(raw?.id || ""),
     slug: String(raw?.slug || ""),
-    name: String(raw?.name || ""),
+    name: productNameForLanguage({...raw,name:String(raw?.name||"")},language),
+    titleVi: productNameForLanguage({...raw,name:String(raw?.name||"")},"vi"),
+    titleEn: productNameForLanguage({...raw,name:String(raw?.name||"")},"en"),
     shortDescription: String(
       raw?.shortDescription ||
         raw?.shortDescriptionVi ||
         raw?.descriptionShort ||
         "",
     ),
-    description: String(raw?.description || raw?.descriptionVi || ""),
+    description: String((language==="en"?raw?.descriptionEn:null)||raw?.description||raw?.descriptionVi||""),
     imageUrl,
     images: orderedImages,
     spin360: raw?.spin360 || null,
-    detailInfo: readProductDetailInfo(raw?.detailInfo),
+    detailInfo: {...readProductDetailInfo(raw?.detailInfo)},
     category: String(raw?.category || ""),
     websiteCategorySlugs: Array.isArray(raw?.websiteCategorySlugs) ? raw.websiteCategorySlugs.map((value: unknown)=>String(value).trim()).filter(Boolean) as string[] : [],
     featured: raw?.featured === true,
@@ -104,7 +108,7 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<QueryParams>;
 }) {
-  const { slug } = await params;
+  const [{slug},query,language] = await Promise.all([params,searchParams,storefrontLanguage()]);
   if (!validSlug(slug)) notFound();
 
   const [rawProduct, rawProducts, rawHomepage] = await Promise.all([
@@ -115,10 +119,11 @@ export default async function ProductDetailPage({
 
   if (!rawProduct || !validSlug(rawProduct.slug)) notFound();
   if (rawProduct.slug !== slug) {
-    permanentRedirect(withQuery(productPath(rawProduct.slug), await searchParams));
+    permanentRedirect(withQuery(productPath(rawProduct.slug), query));
   }
 
-  const listRow = Array.isArray(rawProducts) ? rawProducts.find(row=>String(row?.slug||"").toLowerCase()===String(slug).toLowerCase()) : undefined;
+  const publicRows: AnyRecord[] = Array.isArray(rawProducts) ? rawProducts : Array.isArray(rawProducts?.items) ? rawProducts.items : Array.isArray(rawProducts?.data) ? rawProducts.data : [];
+  const listRow = publicRows.find(row=>String(row?.slug||"").toLowerCase()===slug.toLowerCase());
   // Older detail endpoints may return only the cover; use the same published product's full gallery when available.
   const validImages = (value: unknown): AnyRecord[] => Array.isArray(value)
     ? value.flatMap(image => typeof image === "string" ? (image.trim() ? [{url:image.trim()}] : []) : image?.url ? [image] : []) : [];
@@ -127,24 +132,27 @@ export default async function ProductDetailPage({
   const primary = detailImages.length >= listImages.length ? detailImages : listImages;
   const secondary = primary === detailImages ? listImages : detailImages;
   const combined = [...primary, ...secondary].filter((image,index,array)=>array.findIndex(other=>other.url===image.url)===index);
-  const product = normalizeProduct({...rawProduct, images: combined});
+  const product = normalizeProduct({...rawProduct, images: combined, detailInfo: {...listRow?.detailInfo, ...rawProduct.detailInfo}},language);
   // Both root-slug and nested URLs read the same published CMS settings.
   const config = normalizeDetailConfig(rawHomepage?.productDetailConfig ?? rawHomepage?.publishedConfig?.productDetailConfig);
   const detail = Object.prototype.hasOwnProperty.call(config.products, product.slug) ? config.products[product.slug] : {};
-  const options = {...config.options, layout: detail.layout || config.options.layout};
+  const options = optionsForPreset(config,detail.layout??config.options.layout);
 
-  const allOtherProducts = Array.isArray(rawProducts)
-    ? rawProducts
-        .map(normalizeProduct)
-        .filter((item) => item.id !== product.id && item.slug)
-    : [];
+  const allOtherProducts = publicRows.map(row=>normalizeProduct(row,language)).filter(item=>item.slug && item.slug.toLowerCase()!==product.slug.toLowerCase());
 
   const hasStock = (item: ReturnType<typeof normalizeProduct>) => item.variants.some((v: {stock:number}) => v.stock > 0);
   const categoryMatch = (item: ReturnType<typeof normalizeProduct>) => product.websiteCategorySlugs.length ? item.websiteCategorySlugs.some(slug=>product.websiteCategorySlugs.includes(slug)) : Boolean(product.category && product.category === item.category);
   const score = (item: ReturnType<typeof normalizeProduct>) => (hasStock(item)?8:0)+(categoryMatch(item)?4:0)+(item.featured?1:0);
   const related = options.relatedEnabled ? [...allOtherProducts].sort((a,b)=>score(b)-score(a)).filter((item,index,array)=>array.findIndex(candidate=>candidate.id===item.id)===index).slice(0,Math.min(4,options.relatedLimit)) : [];
-  const mixSlugs = [...new Set((detail.mixSlugs || "").split(/[,\n]/).map(slug=>slug.trim()).filter(Boolean))];
-  const mix = mixSlugs.flatMap(slug=>allOtherProducts.filter(item=>item.slug===slug)).slice(0,12);
+  const mixSlugs = [...new Set((product.detailInfo.styleWithSlugs ?? (detail.mixSlugs || "").split(/[,\n]/)).map(slug=>slug.trim()).filter(Boolean))];
+  const publishedBySlug = new Map(allOtherProducts.map(item=>[item.slug.toLowerCase(),item]));
+  const mix = (await Promise.all(mixSlugs.slice(0,12).map(async slug=>{
+    if (!validSlug(slug) || slug.toLowerCase()===product.slug.toLowerCase()) return null;
+    const listed = publishedBySlug.get(slug.toLowerCase());
+    if (listed) return listed;
+    const row = await request(`/storefront/products/${encodeURIComponent(slug)}`);
+    return row && validSlug(row.slug) && row.slug.toLowerCase()!==product.slug.toLowerCase() ? normalizeProduct(row,language) : null;
+  }))).filter((item): item is ReturnType<typeof normalizeProduct>=>item!==null).slice(0,9);
   const canonical = siteOrigin() + productPath(product.slug);
   const offers = product.variants.filter((v: {price: number}) => Number.isFinite(v.price) && v.price > 0).map((v: {price:number;stock:number;sku:string}) => ({
     "@type": "Offer", url: canonical, priceCurrency: "VND", price: v.price,
@@ -158,6 +166,6 @@ export default async function ProductDetailPage({
     ...(offers.length ? {offers} : {})};
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd).replace(/</g, "\\u003c")}} />
-    <ProductDetailClient key={product.id} product={product} related={related} options={options} detail={detail} mix={mix} />
+    <ProductDetailClient key={product.id} product={product} related={related} options={options} detail={detail} mix={mix} language={language} />
   </>;
 }
