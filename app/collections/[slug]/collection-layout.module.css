@@ -1,0 +1,69 @@
+.page .content {
+  padding-block: clamp(24px, 4vw, 64px) 64px;
+}
+
+.banner {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  min-height: var(--collection-banner-height);
+  width: min(100%, 1680px);
+  margin-inline: auto;
+  background: #383128;
+  color: #fff;
+}
+
+.media,
+.shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.media {
+  object-fit: cover;
+}
+
+.shade {
+  background: #000;
+  pointer-events: none;
+}
+
+.bannerHeading {
+  position: relative;
+  padding: 28px clamp(20px, 6vw, 100px) 62px;
+  pointer-events: none;
+}
+
+.title {
+  margin: 4px 0 14px;
+  font: 400 clamp(28px, 4vw, 52px)/1.08 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.page .grid {
+  grid-template-columns: repeat(var(--collection-columns), minmax(0, 1fr));
+}
+
+.page .grid :global(.collection-product-photo) {
+  aspect-ratio: var(--collection-ratio);
+}
+
+.page .grid :global(.collection-product-photo > a > img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--collection-fit);
+}
+
+@media (max-width: 800px) {
+  .banner {
+    min-height: var(--collection-banner-mobile-height);
+  }
+
+  .page .grid {
+    grid-template-columns: repeat(var(--collection-mobile-columns), minmax(0, 1fr));
+  }
+}

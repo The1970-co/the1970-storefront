@@ -1,3 +1,6 @@
+import type { CSSProperties } from "react";
+import { collectionSlugFromLink, normalizeCollectionLayout, normalizeCollectionLayouts } from "@/lib/collection-layout";
+import styles from "./collection-layout.module.css";
 import { storefrontLanguage } from "@/lib/storefront-language-server";
 import { productNameForLanguage } from "@/lib/localized-product-name";
 import { headers } from "next/headers";
@@ -8,6 +11,12 @@ import { getProducts } from "@/lib/core-api";
 import { marketFromHost } from "@/lib/market";
 import { publicSeoRequest } from "@/lib/storefront-public-seo";
 import { includedCollectionSlugs } from "@/lib/website-collection-tree";
+
+type NavigationLink = { link?: string; labelVi?: string; labelEn?: string };
+type CollectionNavigation = {
+  items?: (NavigationLink & { columns?: { links?: NavigationLink[] }[] })[];
+  settings?: { collectionLayouts?: unknown };
+};
 
 function normalizeCollectionSlug(value: string) {
   return (value || "")
@@ -33,39 +42,63 @@ export default async function Collection({
   const [h,language]=await Promise.all([headers(),storefrontLanguage()]);
   const market = marketFromHost(h.get("host") || "");
 
-  let products = await getProducts(market.code);
+  const [catalog, navigation] = await Promise.all([
+    getProducts(market.code),
+    publicSeoRequest(`/storefront/navigation?market=${encodeURIComponent(market.code)}`)
+      .catch(error => { console.error("[collections] Navigation unavailable", error); return null; }),
+  ]);
 
+  let products = catalog;
   if (!["all", "sale"].includes(slug)) {
-    // Use published navigation: adding or moving a menu child needs no product migration.
-    const navigation = await publicSeoRequest(`/storefront/navigation?market=${encodeURIComponent(market.code)}`)
-      .catch(error => { console.error("[collections] Navigation unavailable", error); return null; });
     const accepted = includedCollectionSlugs(slug, navigation);
     products = products.filter(product => Array.isArray(product.websiteCategorySlugs) &&
       product.websiteCategorySlugs.some(value => accepted.has(value.trim().toLowerCase())));
   }
 
+  const menu = navigation as CollectionNavigation | null;
+  const layouts = normalizeCollectionLayouts(menu?.settings?.collectionLayouts);
+  const layout = normalizeCollectionLayout(layouts[slug]);
+  const english = language === "en";
+  const items = menu?.items || [];
+  const navLink = items.flatMap(item => [item, ...(item.columns || []).flatMap(column => column.links || [])])
+    .find(item => collectionSlugFromLink(item.link || "") === slug);
+  const title = (english ? navLink?.labelEn : navLink?.labelVi)
+    || (slug === "all" ? (english ? "All products" : "Tất cả sản phẩm") : undefined)
+    || (slug === "sale" ? (english ? "Sale" : "Giảm giá") : undefined)
+    || slug.replaceAll("-", " ").toUpperCase();
+  const heading = <>
+    <div className="eyebrow">{english ? "Collection" : "Danh mục"}</div>
+    <h1 className={styles.title}>{title}</h1>
+  </>;
+  const variables = {
+    "--collection-columns": layout.desktopColumns,
+    "--collection-mobile-columns": layout.mobileColumns,
+    "--collection-ratio": layout.ratio.replace(":", "/"),
+    "--collection-fit": layout.fit,
+    "--collection-banner-height": `${layout.desktopHeight}px`,
+    "--collection-banner-mobile-height": `${layout.mobileHeight}px`,
+  } as CSSProperties;
+
   return (
-    <main className="section wrap">
-      <div className="eyebrow">COLLECTION</div>
-
-      <h2
-        style={{
-          fontFamily: "Georgia, serif",
-          fontWeight: 400,
-          fontSize: 44,
-        }}
-      >
-        {slug.replaceAll("-", " ").toUpperCase()}
-      </h2>
-
-      <div className="grid">
-        {products.map((product) => (
-          <ProductCard
-            key={product.id}
-            p={{...product,name:productNameForLanguage(product,language)}}
-            market={market.code}
-          />
-        ))}
+    <main className={styles.page} style={variables}>
+      {layout.mediaUrl ? (
+        <header className={styles.banner}>
+          {layout.mediaType === "video" ? (
+            <video className={styles.media} src={layout.mediaUrl} poster={layout.posterUrl || undefined}
+              muted playsInline autoPlay={layout.autoPlay} loop={layout.loop} controls
+              preload={layout.autoPlay ? "metadata" : "none"} aria-label={title} />
+          ) : <img className={styles.media} src={layout.mediaUrl} alt="" fetchPriority="high" />}
+          <div className={styles.shade} style={{ opacity: layout.shade / 100 }} />
+          <div className={styles.bannerHeading}>{heading}</div>
+        </header>
+      ) : null}
+      <div className={`wrap ${styles.content}`}>
+        {layout.mediaUrl ? null : heading}
+        <div className={`grid ${styles.grid}`}>
+          {products.map(product => (
+            <ProductCard key={product.id} p={{ ...product, name: productNameForLanguage(product, language) }} market={market.code} />
+          ))}
+        </div>
       </div>
     </main>
   );

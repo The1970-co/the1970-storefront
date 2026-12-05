@@ -143,7 +143,13 @@ export default async function ProductDetailPage({
   const hasStock = (item: ReturnType<typeof normalizeProduct>) => item.variants.some((v: {stock:number}) => v.stock > 0);
   const categoryMatch = (item: ReturnType<typeof normalizeProduct>) => product.websiteCategorySlugs.length ? item.websiteCategorySlugs.some(slug=>product.websiteCategorySlugs.includes(slug)) : Boolean(product.category && product.category === item.category);
   const score = (item: ReturnType<typeof normalizeProduct>) => (hasStock(item)?8:0)+(categoryMatch(item)?4:0)+(item.featured?1:0);
-  const related = options.relatedEnabled ? [...allOtherProducts].sort((a,b)=>score(b)-score(a)).filter((item,index,array)=>array.findIndex(candidate=>candidate.id===item.id)===index).slice(0,Math.min(4,options.relatedLimit)) : [];
+  const sortedRelated = [...allOtherProducts].sort((a,b)=>score(b)-score(a));
+  const relatedBySlug = new Map(sortedRelated.map(item=>[item.slug.toLowerCase(),item]));
+  const manualRelated = (detail.relatedSlugs??[]).flatMap(slug=>{
+    const item=relatedBySlug.get(slug);
+    return item?[item]:[];
+  });
+  const related = [...manualRelated,...sortedRelated].filter((item,index,all)=>all.findIndex(candidate=>candidate.id===item.id)===index).slice(0,36);
   const mixSlugs = [...new Set((product.detailInfo.styleWithSlugs ?? (detail.mixSlugs || "").split(/[,\n]/)).map(slug=>slug.trim()).filter(Boolean))];
   const publishedBySlug = new Map(allOtherProducts.map(item=>[item.slug.toLowerCase(),item]));
   const mix = (await Promise.all(mixSlugs.slice(0,12).map(async slug=>{
@@ -166,6 +172,6 @@ export default async function ProductDetailPage({
     ...(offers.length ? {offers} : {})};
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd).replace(/</g, "\\u003c")}} />
-    <ProductDetailClient key={product.id} product={product} related={related} options={options} detail={detail} mix={mix} language={language} />
+    <ProductDetailClient key={product.id} product={product} related={related} options={options} detail={detail} mix={mix} language={language} bottom={config.bottom} />
   </>;
 }

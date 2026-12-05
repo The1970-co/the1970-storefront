@@ -6,10 +6,12 @@ import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin
 import "../app/products/[slug]/product-detail.css";
 import "./product-detail-refined.css";
 import "./product-detail-rl.css";
+import "./product-detail-bottom.css";
 import RLGallery from "./RLGallery";
+import { optimizedImage, imageSrcSet } from "./pdp-gallery-image";
 import {sizeValue,displayMeasurement,detailCopyStyle,detailLines,detailSectionTitle,type DetailLanguage,DETAIL_FONTS,introductionFromLegacy,type ProductDetailInfo} from "@/lib/size-guide";
-import { useEffect, useMemo, useState, useRef, type CSSProperties } from "react";
-import { DEFAULT_DETAIL_OPTIONS, normalizeDetailConfig, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
+import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNode } from "react";
+import { DEFAULT_DETAIL_OPTIONS, DEFAULT_PRODUCT_BOTTOM, normalizeProductBottom, normalizeDetailConfig, type ProductDetailBottom, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
 
 type Variant = {
   id: string;
@@ -101,6 +103,7 @@ function stripHtml(value: string) {
 export default function ProductDetailClient({
   product,
   related = [],
+  bottom: publishedBottom = DEFAULT_PRODUCT_BOTTOM,
   options: publishedOptions = DEFAULT_DETAIL_OPTIONS,
   detail = {},
   mix = [],
@@ -108,6 +111,7 @@ export default function ProductDetailClient({
 }: {
   product: Product;
   related?: Product[];
+  bottom?: ProductDetailBottom;
   options?: ProductDetailOptions;
   detail?: ProductDetailContent;
   mix?: Product[];
@@ -129,10 +133,17 @@ export default function ProductDetailClient({
   const [selectedColor, setSelectedColor] = useState(firstAvailableColor);
   const [selectedSize, setSelectedSize] = useState("");
   const [qty, setQty] = useState(1);
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+  const zoomDialog = useRef<HTMLDialogElement>(null);
+  function openPhoto(index: number) {
+    zoomDialog.current?.showModal();
+    setZoomIndex(index);
+  }
   const [drawer, setDrawer] = useState<"size" | "material" | "specifications" | "shipping" | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [message, setMessage] = useState("");
+  const [previewBottom,setPreviewBottom]=useState<ProductDetailBottom|null>(null);
   const [previewOptions,setPreviewOptions]=useState<ProductDetailOptions|null>(null);
   useEffect(()=>{
     if(window.parent===window || !new URLSearchParams(window.location.search).has("pdpPreview"))return;
@@ -143,6 +154,7 @@ export default function ProductDetailClient({
     }
     function receive(event: MessageEvent){
       if(event.source!==window.parent || !allowed.has(event.origin) || event.data?.type!=="THE1970_PDP_PREVIEW")return;
+      if(event.data.bottom)setPreviewBottom(normalizeProductBottom(event.data.bottom));
       setPreviewOptions(normalizeDetailConfig({options:event.data.options}).options);
     }
     window.addEventListener("message",receive);
@@ -150,6 +162,7 @@ export default function ProductDetailClient({
     return ()=>window.removeEventListener("message",receive);
   },[]);
   const options=previewOptions ?? publishedOptions;
+  const bottom=previewBottom??publishedBottom;
   const rl = options.layout === "RL";
   const revive = options.layout === "REVIVE";
   const editorial = options.layout === "ZARA";
@@ -166,14 +179,14 @@ export default function ProductDetailClient({
     observer.observe(node);return()=>observer.disconnect();
   },[sticky]);
   useEffect(()=>{
-    if(!(options.recentEnabled??rl))return;
+    if(!bottom.recentEnabled || previewOptions)return;
     try {const raw=JSON.parse(localStorage.getItem("the1970_recent_products")||"[]");
       const prior=Array.isArray(raw)?raw.filter(x=>x&&typeof x.slug==="string"&&typeof x.name==="string"&&typeof x.imageUrl==="string"&&typeof x.price==="number"&&x.slug!==product.slug).slice(0,8):[];
       setRecent(prior);
       const prices=product.variants.map(v=>v.price).filter(p=>p>0);
       localStorage.setItem("the1970_recent_products",JSON.stringify([{slug:product.slug,name:product.name,imageUrl:product.imageUrl,price:prices.length?Math.min(...prices):0},...prior].slice(0,8)));
     }catch{}
-  },[product,options.recentEnabled,rl]);
+  },[product,bottom.recentEnabled,previewOptions]);
   const images = product.images?.length ? product.images : product.imageUrl ? [{url:product.imageUrl,alt:product.name}] : [];
   const layoutStyle = {
     "--pdp-width": `${Math.round(options.maxWidth*(options.layout==="COMPACT"?Math.min(options.compactWidth??100,80):options.compactWidth??100)/100)}px`, "--pdp-hero": `${options.heroWidth}%`, "--pdp-gap": `${options.gap}px`,
@@ -319,12 +332,30 @@ export default function ProductDetailClient({
   return (
     <>
       <main className={`ts-pdp ${editorial ? "pdp-editorial" : "pdp-classic"}${previewOptions?" pdp-preview":""}${rl?" pdp-rl":revive?" pdp-revive":options.layout==="COMPACT"?" pdp-compact":""}${images.length>0&&(rl||revive||swipe)?" pdp-has-rl-gallery":""}${swipe&&images.length>0?" pdp-swipe":""}${fullBleed?" pdp-mobile-bleed":""}${(options.relatedSwipe??rl)?" pdp-related-swipe":""}${sticky&&stickyVisible&&!drawer&&!cartOpen?" pdp-sticky-active":""}${options.imageRatio === "NATURAL" ? " pdp-original-ratio" : ""}`} style={layoutStyle}>
+        <dialog ref={zoomDialog} className="pdp-rl-zoom" aria-label={t("Ảnh sản phẩm độ phân giải cao","High-resolution product image")}
+          onClose={()=>setZoomIndex(null)}
+          onKeyDown={event=>{
+            if(zoomIndex===null)return;
+            if(event.key==="ArrowLeft")setZoomIndex(Math.max(0,zoomIndex-1));
+            if(event.key==="ArrowRight")setZoomIndex(Math.min(images.length-1,zoomIndex+1));
+          }}>
+          <button type="button" autoFocus className="pdp-rl-close" aria-label={t("Đóng ảnh","Close image")} onClick={()=>zoomDialog.current?.close()}>×</button>
+          {zoomIndex!==null && images[zoomIndex] && <>
+            <img key={images[zoomIndex].url} src={images[zoomIndex].url} alt={images[zoomIndex].alt||product.name} decoding="async"/>
+            {images.length>1 && <div className="pdp-rl-zoom-nav">
+              <button type="button" disabled={zoomIndex===0} aria-label={t("Ảnh trước","Previous image")} onClick={()=>setZoomIndex(zoomIndex-1)}>‹</button>
+              <span>{zoomIndex+1} / {images.length}</span>
+              <button type="button" disabled={zoomIndex===images.length-1} aria-label={t("Ảnh sau","Next image")} onClick={()=>setZoomIndex(zoomIndex+1)}>›</button>
+            </div>}
+          </>}
+        </dialog>
         <div className="ts-pdp-shell">
-          {(rl||revive||swipe)&&images.length>0?<RLGallery language={language} images={images} name={product.name} desktop={rl||revive} thumbnails={revive} mobile={swipe} counter={options.galleryCounter??(rl||revive)} zoom={options.galleryZoom??(rl||revive)} ratio={options.imageRatio} spin={product.spin360}/>:null}
+          {(rl||revive||swipe)&&images.length>0?<RLGallery language={language} images={images} name={product.name} desktop={rl||revive} thumbnails={revive} mobile={swipe} counter={options.galleryCounter??(rl||revive)} onZoom={options.galleryZoom!==false?openPhoto:undefined} ratio={options.imageRatio} spin={product.spin360}/>:null}
           <section className={`ts-pdp-gallery pdp-legacy-gallery${images.length <= 1 ? " pdp-single-image" : ""}`} aria-label={t("Ảnh sản phẩm","Product images")}>
             {(editorial ? images.slice(0,1) : images).map((image,index)=>(
               <figure className={`ts-pdp-image ts-pdp-image-${(index % 4)+1}${options.imageRatio === "NATURAL" ? " pdp-hero-natural" : ""}`} key={`${image.url}-${index}`}>
                 <DetailImage image={image} name={product.name} index={index} priority={index===0} hero={editorial}/>
+                {options.galleryZoom!==false && <button type="button" className="pdp-photo-plus" aria-label={t("Xem ảnh nét","View high-resolution image")} onClick={()=>openPhoto(index)}>+</button>}
                 {index===0 ? <div className="pdp-spin360-overlay"><ProductSpin360 spin={product.spin360} name={product.name}/></div> : null}
               </figure>
             ))}
@@ -493,7 +524,24 @@ export default function ProductDetailClient({
                 </div>
               </div>
 
-              <div className="pdp-inline-details">
+              <div className={`pdp-inline-details${options.descriptionMode==="ACCORDION"?" pdp-copy-accordion":""}`}>
+                {options.descriptionMode==="ACCORDION" ? <>
+                  {introText && <section className="pdp-copy-section" style={detailCopyStyle(copyStyles?.introduction) as CSSProperties}>
+                    {product.detailInfo?.showIntroductionTitle && <h3 lang={language}>{detailSectionTitle(product.detailInfo,"introduction",language)}</h3>}
+                    <p className="pdp-product-intro">{introText}</p>
+                  </section>}
+                  {materialText && <DescriptionRow icon="material" title={detailSectionTitle(product.detailInfo,"material",language)} style={detailCopyStyle(copyStyles?.material) as CSSProperties}>
+                    <ul className="pdp-material-list pdp-material-dot">
+                      {detailLines(materialText).map((line,index)=><li key={index}>{line}</li>)}
+                    </ul>
+                  </DescriptionRow>}
+                  {specificationsText && <DescriptionRow icon="details" title={detailSectionTitle(product.detailInfo,"specifications",language)} style={detailCopyStyle(copyStyles?.specifications) as CSSProperties}>
+                    <ProductDetailNotes text={specificationsText}/>
+                  </DescriptionRow>}
+                  <DescriptionRow id="pdp-shipping" icon="shipping" title={detailSectionTitle(product.detailInfo,"shipping",language)} style={detailCopyStyle(copyStyles?.shipping) as CSSProperties}>
+                    <p>{shippingText}</p>
+                  </DescriptionRow>
+                </> : <>
                 {introText ? <section className="pdp-copy-section" style={detailCopyStyle(copyStyles?.introduction) as CSSProperties}>
                   {product.detailInfo?.showIntroductionTitle && <h3 lang={language}>{detailSectionTitle(product.detailInfo,"introduction",language)}</h3>}
                   <p className="pdp-product-intro">{introText}</p>
@@ -510,12 +558,13 @@ export default function ProductDetailClient({
                   <h3 lang={language}>{detailSectionTitle(product.detailInfo,"specifications",language)}</h3>
                   <ProductDetailNotes text={specificationsText}/>
                 </section>}
-                <details className="pdp-shipping-inline" style={detailCopyStyle(copyStyles?.shipping) as CSSProperties}>
+                <details id="pdp-shipping" className="pdp-shipping-inline" style={detailCopyStyle(copyStyles?.shipping) as CSSProperties}>
                   <summary lang={language}>{detailSectionTitle(product.detailInfo,"shipping",language)}</summary>
                   <div className="pdp-shipping-content">
                     <p>{shippingText}</p>
                   </div>
                 </details>
+                </>}
               </div>
 
 
@@ -527,54 +576,37 @@ export default function ProductDetailClient({
         {editorial && images.length>1 ? <section className={`pdp-editorial-images ${options.imageRatio==="NATURAL"?"pdp-natural":""}`} aria-label={t("Ảnh chi tiết sản phẩm","Product detail images")}>{images.slice(1).map((image,index)=><figure key={`${image.url}-${index}`}><DetailImage image={image} name={product.name} index={index+1}/></figure>)}</section>:null}
 
         {(options.productVideoEnabled??rl)&&detail.videoUrl&&/^https:\/\//i.test(detail.videoUrl)?<section className="pdp-rl-extra"><h2>{t("Khám phá sản phẩm","Explore the product")}</h2><video src={detail.videoUrl} controls playsInline preload="metadata" /></section>:null}
-        {options.relatedEnabled && related.length ? (
-          <section className="ts-pdp-related">
-            <div className="ts-pdp-related-head">
-              <h2>{t("Có thể bạn quan tâm","You may also like")}</h2>
-              <Link href="/collections/all">{t("Xem tất cả","View all")}</Link>
+        <div className="pdp-bottom">
+          {bottom.relatedEnabled && <ProductRail
+            title={t("Có thể bạn quan tâm","You may also like")}
+            language={language}
+            columns={bottom.columns}
+            items={related.slice(0,bottom.relatedLimit).map(item=>{
+              const prices=item.variants.map(variant=>variant.price).filter(price=>price>0);
+              return {slug:item.slug,name:item.name,imageUrl:item.imageUrl,price:prices.length?Math.min(...prices):0,spin:item.spin360};
+            })}
+          />}
+          {bottom.mediaUrl && <section className="pdp-bottom-media" aria-label={t("Hình ảnh và video thương hiệu","Brand media")}>
+            {bottom.mediaType==="VIDEO"
+              ? <video src={bottom.mediaUrl} controls playsInline preload="metadata" aria-label={bottom.mediaAlt||t("Video The 1970","The 1970 video")}/>
+              : <img src={bottom.mediaUrl} alt={bottom.mediaAlt} loading="lazy" decoding="async"/>}
+          </section>}
+          {bottom.recentEnabled && <ProductRail title={t("Đã xem gần đây","Recently viewed")} language={language} columns={bottom.columns} items={recent}/>}
+          <footer className="pdp-bottom-footer">
+            <div><strong>THE 1970</strong><p>{t("Trang phục nam The 1970","The 1970 menswear")}</p></div>
+            <div><h2>{t("Hỗ trợ khách hàng","Customer care")}</h2>
+              <a href="#pdp-shipping" onClick={()=>{const node=document.getElementById("pdp-shipping");if(node instanceof HTMLDetailsElement)node.open=true;}}>{t("Giao hàng & đổi trả","Shipping & returns")}</a>
+              <Link href="/account/orders">{t("Lịch sử đơn hàng","Order history")}</Link>
+              {bottom.contactUrl&&<a href={bottom.contactUrl}>{t("Liên hệ","Contact")}</a>}
             </div>
-
-            <div className="ts-pdp-related-grid">
-              {related.slice(0,4).map((item) => {
-                const relatedPrices = item.variants
-                  .filter((v) => v.price > 0)
-                  .map((v) => v.price);
-                const price = relatedPrices.length
-                  ? Math.min(...relatedPrices)
-                  : 0;
-                const available = item.variants.some((v) => v.stock > 0);
-
-                return (
-                  <article className="ts-pdp-related-card spin360-related-card" key={item.id}>
-                    <Link href={`/products/${item.slug}`}>
-                    <div className="ts-pdp-related-image">
-                      {item.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={optimizedImage(item.imageUrl,480)} srcSet={imageSrcSet(item.imageUrl,[240,480,640])} sizes="(max-width: 640px) 46vw, (max-width: 1000px) 30vw, 20vw" loading="lazy" decoding="async" alt={item.name} />
-                      ) : null}
-                      {!available ? (
-                        <span className="ts-pdp-related-badge">
-                          {t("Hết hàng","Out of stock")}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="ts-pdp-related-info">
-                      <div>
-                        <h3>{item.name}</h3>
-                        <p>{item.variants.find((v) => v.color)?.color || item.category}</p>
-                      </div>
-                      <strong>{price ? money(price) : t("Liên hệ","Contact us")}</strong>
-                    </div>
-                    </Link>
-                    <div className="spin360-related-trigger"><ProductSpin360 spin={item.spin360} name={item.name} compact/></div>
-                  </article>
-                );
-              })}
+            <div><h2>{t("Khám phá","Explore")}</h2>
+              <Link href="/">{t("Trang chủ","Home")}</Link>
+              <Link href="/collections/all">{t("Tất cả sản phẩm","Shop all")}</Link>
+              <Link href="/account">{t("Tài khoản","My account")}</Link>
             </div>
-          </section>
-        ) : null}
-        {(options.recentEnabled??rl)&&recent.length>0?<section className="pdp-rl-extra"><h2>{t("Đã xem gần đây","Recently viewed")}</h2><div className="pdp-rl-recent">{recent.map(item=><Link key={item.slug} href={`/products/${encodeURIComponent(item.slug)}`}><img src={optimizedImage(item.imageUrl,480)} alt={item.name} loading="lazy"/><h3>{item.name}</h3><span>{item.price?money(item.price):t("Liên hệ","Contact us")}</span></Link>)}</div></section>:null}
+            <p className="pdp-bottom-copyright">© THE 1970</p>
+          </footer>
+        </div>
         {sticky&&stickyVisible&&!drawer&&!cartOpen?<div className="pdp-rl-sticky"><button type="button" disabled={!productHasStock} onClick={stickyAdd}>{productHasStock?t("THÊM VÀO GIỎ","ADD TO BAG"):t("HẾT HÀNG","OUT OF STOCK")}</button></div>:null}
       </main>
 
@@ -655,20 +687,26 @@ function ProductDetailNotes({text}: {text: string}) {
 }
 
 // Apply delivery transformations only to versioned, unsigned Cloudinary image URLs.
-function optimizedImage(url: string, width: number) {
-  try {
-    const u = new URL(url);
-    if (u.hostname !== "res.cloudinary.com" || u.protocol !== "https:" || !/\/image\/upload\/v\d+\//.test(u.pathname) || u.searchParams.has("__cld_token__") || u.searchParams.has("signature")) return url;
-    u.pathname = u.pathname.replace(/\/image\/upload\/(v\d+\/)/, `/image/upload/c_limit,w_${width},f_auto,q_auto:good/$1`);
-    return u.toString();
-  } catch { return url; }
+function DescriptionRow({id,icon,title,style,children}:{
+  id?:string; icon:"material"|"details"|"shipping"; title:string; style:CSSProperties; children:ReactNode;
+}) {
+  return <details id={id} className="pdp-description-row" style={style}>
+    <summary>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {icon==="material" && <path d="M3 8 12 3l9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/>}
+        {icon==="details" && <path d="M20 4h-8L4 12l8 8 8-8V4Zm-4 4h.01"/>}
+        {icon==="shipping" && <path d="M6 17H3V6h12v11h-3m3 0h2m4 0h1v-5l-3-3h-4m-3 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm9 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"/>}
+      </svg>
+      <span>{title}</span>
+      <span className="pdp-description-chevron" aria-hidden="true">›</span>
+    </summary>
+    <div className="pdp-description-content">{children}</div>
+  </details>;
 }
-function imageSrcSet(url: string, widths: number[]) {
-  return optimizedImage(url,widths[0])===url ? undefined : widths.map(width=>`${optimizedImage(url,width)} ${width}w`).join(", ");
-}
+
 function DetailImage({image,name,index,priority=false,hero=false}:{image:{url:string;alt:string};name:string;index:number;priority?:boolean;hero?:boolean}) {
   const [failed,setFailed]=useState(false);
-  return <img src={failed?image.url:optimizedImage(image.url,hero?1200:800)} srcSet={failed?undefined:imageSrcSet(image.url,[480,640,800,1200,1600])} sizes={hero?"(max-width: 900px) 100vw, 65vw":"(max-width: 640px) 90vw, (max-width: 900px) 65vw, 55vw"} alt={image.alt||`${name} – ${index+1}`} loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" onError={()=>setFailed(true)}/>;
+  return <img src={failed?image.url:optimizedImage(image.url,hero?900:640)} srcSet={failed?undefined:imageSrcSet(image.url,[360,480,640,900,1080])} sizes={hero?"(max-width: 900px) 100vw, 65vw":"(max-width: 640px) 90vw, (max-width: 900px) 65vw, 55vw"} alt={image.alt||`${name} – ${index+1}`} loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" onError={()=>setFailed(true)}/>;
 }
 
 function DetailDrawer({language,kind,onClose,product,detail,sizes,selectedColor,sku,width}: {
@@ -726,6 +764,48 @@ function StyleWith({products,language}: {products: Product[];language:DetailLang
           <span className="pdp-style-copy"><strong>{item.name}</strong><span>{prices.length ? money(Math.min(...prices)) : t("Liên hệ","Contact us")}</span></span>
         </Link></li>;
       })}
+    </ul>
+  </section>;
+}
+
+
+type RailProduct = {slug:string;name:string;imageUrl:string;price:number;spin?:Spin360|null};
+
+function ProductRail({title,language,columns,items}:{title:string;language:DetailLanguage;columns:number;items:RailProduct[]}){
+  const track=useRef<HTMLUListElement>(null);
+  const [edges,setEdges]=useState({start:true,end:true});
+  useEffect(()=>{
+    const node=track.current;
+    if(!node)return;
+    const update=()=>setEdges({start:node.scrollLeft<2,end:node.scrollLeft+node.clientWidth>=node.scrollWidth-2});
+    update();
+    node.addEventListener("scroll",update,{passive:true});
+    const observer=typeof ResizeObserver==="undefined"?null:new ResizeObserver(update);
+    observer?.observe(node);
+    return ()=>{node.removeEventListener("scroll",update);observer?.disconnect();};
+  },[items.length,columns]);
+  if(!items.length)return null;
+  function move(direction:number){
+    const node=track.current;
+    if(node)node.scrollBy({left:direction*node.clientWidth,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  }
+  return <section className="pdp-bottom-row" aria-label={title}>
+    <div className="pdp-bottom-heading">
+      <h2>{title}</h2>
+      {(!edges.start||!edges.end)&&<div className="pdp-bottom-arrows">
+        <button type="button" onClick={()=>move(-1)} disabled={edges.start} aria-label={language==="en"?"Previous products":"Sản phẩm trước"}>‹</button>
+        <button type="button" onClick={()=>move(1)} disabled={edges.end} aria-label={language==="en"?"Next products":"Sản phẩm tiếp theo"}>›</button>
+      </div>}
+    </div>
+    <ul ref={track} className="pdp-bottom-track" style={{"--pdp-bottom-columns":columns} as CSSProperties}>
+      {items.map(item=><li key={item.slug}>
+        <Link className="pdp-bottom-card" href={`/products/${encodeURIComponent(item.slug)}`}>
+          <span className="pdp-bottom-card-image">{item.imageUrl&&<img src={optimizedImage(item.imageUrl,480)} alt={item.name} loading="lazy" decoding="async"/>}</span>
+          <strong>{item.name}</strong>
+          {item.price>0&&<span>{money(item.price)}</span>}
+        </Link>
+        {hasSpin360(item.spin)&&<div className="pdp-bottom-spin"><ProductSpin360 spin={item.spin} name={item.name} compact/></div>}
+      </li>)}
     </ul>
   </section>;
 }
