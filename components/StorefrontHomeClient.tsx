@@ -265,6 +265,33 @@ function homeBlockBox(settings: HomeBlockSettings): CSSProperties {
   };
 }
 
+function homeItemPresentation(item: HomepageItem | null) {
+  const settings = (item as (HomepageItem & {style?:HomeBlockSettings}) | null)?.style;
+  if (!settings || typeof settings !== "object") return {className:"",style:undefined};
+  const box=homeBlockBox(settings);
+  const positions={TOP:"top",BOTTOM:"bottom",LEFT:"left",RIGHT:"right",CENTER:"center"} as const;
+  const position=Object.prototype.hasOwnProperty.call(positions,settings.imagePosition)
+    ? positions[settings.imagePosition as keyof typeof positions] : "center";
+  const animation=settings.enterAnimation;
+  const reveal=animation==="FADE"?"cms-reveal cms-anim-fade":animation==="FADE_UP"?"cms-reveal cms-anim-fade-up":animation==="ZOOM_IN"?"cms-reveal cms-anim-zoom-in":"";
+  const hover=settings.hoverEffect;
+  const hoverClass=hover==="LIFT"?"cms-hover-lift":hover==="ZOOM"?"cms-hover-zoom":hover==="BRIGHTEN"?"cms-hover-brighten":"";
+  return {
+    className:`homepage-styled-card cms-styled-item ${reveal} ${hoverClass}`,
+    style:{
+      ...box,...homeBlockMargin(settings),
+      opacity:reveal?undefined:box.opacity,
+      "--home-item-opacity":box.opacity??1,
+      "--cms-image-fit":settings.imageFit==="CONTAIN"?"contain":settings.imageFit==="COVER"?"cover":undefined,
+      "--cms-image-position":position,
+      "--home-card-pad-top":`${box.paddingTop??0}px`,
+      "--home-card-pad-right":`${box.paddingRight??0}px`,
+      "--home-card-pad-bottom":`${box.paddingBottom??0}px`,
+      "--home-card-pad-left":`${box.paddingLeft??0}px`,
+    } as CSSProperties,
+  };
+}
+
 function homeSplitStyle(settings: HomeBlockSettings): CSSProperties {
   const left=homeNumber(settings?.leftColumnPct,57,35,75);
   return {
@@ -306,7 +333,7 @@ export default function StorefrontHomeClient({
     useState<HomepageConfig | null>(homepage);
 
   useEffect(() => {
-    const nodes = document.querySelectorAll(".fade-up, .homepage-block-content.cms-reveal");
+    const nodes = document.querySelectorAll(".fade-up, .homepage-block-content.cms-reveal, .homepage-styled-card.cms-reveal");
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -416,11 +443,13 @@ export default function StorefrontHomeClient({
         const heroItem=blockItems[0] && isVisibleHomeItem(blockItems[0]) ? blockItems[0] : null;
         const introItem=blockItems[1] && isVisibleHomeItem(blockItems[1]) ? blockItems[1] : null;
         const miniItems=blockItems.slice(2,6).filter(isVisibleHomeItem);
+        const heroPresentation=homeItemPresentation(heroItem);
+        const introPresentation=homeItemPresentation(introItem);
         return heroItem || introItem || miniItems.length ? (
           <section className="the1970-editorial">
             <div className="the1970-editorial-grid" data-single-column={(!heroItem || (!introItem&&!miniItems.length))?"true":undefined} style={homeSplitStyle(block.settings)}>
               {heroItem ? (
-                <div className="editorial-hero">
+                <div className={`editorial-hero ${heroPresentation.className}`} style={heroPresentation.style}>
                   <HeroSlider item={heroItem} fallbackImage="" className="editorial-hero-image" />
                   <div className="editorial-hero-overlay" />
 
@@ -485,7 +514,7 @@ export default function StorefrontHomeClient({
 
               {(introItem || miniItems.length>0) && <div className="editorial-side">
                 {introItem ? (
-                  <div className="editorial-intro has-bg">
+                  <div className={`editorial-intro has-bg ${introPresentation.className}`} style={introPresentation.style}>
                     {introItem.images?.some((image) =>
                       String(image?.url || "").trim(),
                     ) ? (
@@ -583,7 +612,8 @@ export default function StorefrontHomeClient({
 
                       return (
                         <div
-                          className="editorial-mini-card"
+                          className={`editorial-mini-card ${homeItemPresentation(item).className}`}
+                          style={homeItemPresentation(item).style}
                           key={item.id}
                         >
                           {hasImage ? (
@@ -630,6 +660,7 @@ export default function StorefrontHomeClient({
                 return (
                   <FeaturedCard
                     key={item.id}
+                    item={item}
                     href={item.link || "/collections/all"}
                     title={item.titleVi}
                     main={main}
@@ -652,7 +683,8 @@ export default function StorefrontHomeClient({
           <section className="the1970-story-block fade-up">
             <Link
               href={storyWideItem.link || "/collections/all"}
-              className="the1970-story-media"
+              className={`the1970-story-media ${homeItemPresentation(storyWideItem).className}`}
+              style={homeItemPresentation(storyWideItem).style}
             >
               {firstImage(storyWideItem) ? (
                 <>
@@ -718,6 +750,7 @@ export default function StorefrontHomeClient({
               return (
                 <StorySplit
                   key={item.id}
+                  item={item}
                   href={item.link || "/collections/all"}
                   image={firstImage(item)}
                   kicker={item.subtitleVi}
@@ -928,6 +961,7 @@ function FullBleedHero({
         ? "RIGHT"
         : "LEFT";
 
+  const presentation=homeItemPresentation(item);
   const hasPanel=panel.enabled && panel.blocks.some(b=>b.enabled);
   const panelBelow=hasPanel && panel.desktopLayout==="BAND";
   const categoryPanel=hasPanel ? <div className={`hero-video-category-stage${panel.background==="TRANSPARENT"?" hero-video-category-transparent":""}`}>
@@ -940,8 +974,9 @@ function FullBleedHero({
   return (
     <>
     <section
-      className={`cms-fullbleed-hero align-${align.toLowerCase()}${hasPanel && !panelBelow && panel.desktopLayout!=="RAIL" ? " hero-with-panel" : ""}${hasPanel && !panelBelow && panel.mobileEnabled ? " hero-panel-mobile" : ""}${isVideo ? " hero-video-responsive" : ""}`} 
+      className={`cms-fullbleed-hero ${presentation.className} align-${align.toLowerCase()}${hasPanel && !panelBelow && panel.desktopLayout!=="RAIL" ? " hero-with-panel" : ""}${hasPanel && !panelBelow && panel.mobileEnabled ? " hero-panel-mobile" : ""}${isVideo ? " hero-video-responsive" : ""}`} 
       style={{
+        ...presentation.style,
         minHeight: `${heightVh}vh`,
         ["--fullbleed-overlay" as any]: overlayOpacity,
         ["--hero-panel-width" as any]: `${panel.width}%`,
@@ -1094,18 +1129,21 @@ function HeroSlider({
 }
 
 function FeaturedCard({
+  item,
   href,
   title,
   main,
   hover,
 }: {
+  item: HomepageItem;
   href: string;
   title: string;
   main: string;
   hover: string;
 }) {
+  const presentation=homeItemPresentation(item);
   return (
-    <Link href={href} className="the1970-featured-card">
+    <Link href={href} className={`the1970-featured-card ${presentation.className}`} style={presentation.style}>
       {title ? (
         <div className="the1970-featured-head">
           <span />
@@ -1129,20 +1167,23 @@ function FeaturedCard({
 }
 
 function StorySplit({
+  item,
   href,
   image,
   kicker,
   title,
   button,
 }: {
+  item: HomepageItem;
   href: string;
   image: string;
   kicker: string;
   title: string;
   button: string;
 }) {
+  const presentation=homeItemPresentation(item);
   return (
-    <Link href={href} className="the1970-story-media split">
+    <Link href={href} className={`the1970-story-media split ${presentation.className}`} style={presentation.style}>
       {image ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1291,7 +1332,7 @@ function HeroVideoMedia({item,theme}:{item:HomepageItem;theme:string}) {
     <div className="cms-fullbleed-media hero-video-media" data-mobile-mode={c.mobile} ref={area} style={{background,display:"flex",alignItems:"center",justifyContent:c.align==="left"?"flex-start":c.align==="right"?"flex-end":"center"}}>
       <div className="hero-video-group" style={{width:groupWidth,maxWidth:"100%",height:"100%",minWidth:0,display:"grid",gridTemplateColumns:shown.map((_,i)=>`minmax(0,${natural?weights[i]:1}fr)`).join(" "),gap:c.gap,alignItems:"center"}}>
         {shown.map(({url,index})=><div className="hero-video-cell" key={`${index}:${url}`} style={{height:natural&&dimensions.width&&dimensions.height?Math.min(dimensions.height,Math.max(0,(Number(groupWidth)-gaps)/sum)):"100%",minWidth:0,overflow:"hidden",position:"relative"}}>
-          <video ref={el=>{videos.current[index]=el;}} src={url} muted loop playsInline preload="metadata" onLoadedMetadata={e=>{const v=e.currentTarget;if(v.videoWidth&&v.videoHeight)setRatios(old=>({...old,[url]:v.videoWidth/v.videoHeight}));}} onError={e=>{e.currentTarget.muted=true;}} style={{display:"block",width:"100%",height:"100%",objectFit:natural||c.fit==="contain"?"contain":"cover",filter:"brightness(calc(1 - var(--fullbleed-overlay, 0.24)))",position:"absolute",inset:0}}/>
+          <video ref={el=>{videos.current[index]=el;}} src={url} muted loop playsInline preload="metadata" onLoadedMetadata={e=>{const v=e.currentTarget;if(v.videoWidth&&v.videoHeight)setRatios(old=>({...old,[url]:v.videoWidth/v.videoHeight}));}} onError={e=>{e.currentTarget.muted=true;}} style={{display:"block",width:"100%",height:"100%",objectFit:`var(--cms-image-fit, ${natural||c.fit==="contain"?"contain":"cover"})` as CSSProperties["objectFit"],objectPosition:"var(--cms-image-position, center)",filter:"brightness(calc(1 - var(--fullbleed-overlay, 0.24)))",position:"absolute",inset:0}}/>
           <div style={{position:"absolute",left:8,bottom:8,zIndex:5,display:"flex",gap:2,alignItems:"center",pointerEvents:"auto"}}>
             {c.showMute&&<button type="button" style={controlStyle} aria-label={playback[index]?.muted===false?`Tắt tiếng video ${index+1}`:`Bật tiếng video ${index+1}`} aria-pressed={playback[index]?.muted===false} onClick={e=>{e.preventDefault();e.stopPropagation();commands.current?.sound(index);}}>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9h4l5-4v14l-5-4H3z"/>{playback[index]?.muted===false?<><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></>:<path d="m16 9 6 6m0-6-6 6"/>}</svg>
