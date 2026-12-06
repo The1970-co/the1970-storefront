@@ -12,6 +12,8 @@ import ProductImageZoomTarget from "./ProductImageZoomTarget";
 import { optimizedImage, imageSrcSet } from "./pdp-gallery-image";
 import {sizeValue,displayMeasurement,detailCopyStyle,detailLines,detailSectionTitle,type DetailLanguage,DETAIL_FONTS,introductionFromLegacy,type ProductDetailInfo} from "@/lib/size-guide";
 import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNode } from "react";
+import FooterNewsletter from "./FooterNewsletter";
+import { catalogEnglish } from "@/lib/catalog-language";
 import { DEFAULT_DETAIL_OPTIONS, DEFAULT_PRODUCT_BOTTOM, footerLinks, normalizeProductBottom, normalizeDetailConfig, type ProductDetailBottom, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
 
 type Variant = {
@@ -377,7 +379,7 @@ export default function ProductDetailClient({
                 <div>
                   <h1>{product.name}</h1>
                   {selectedColor ? (
-                    <div className="ts-pdp-subtitle">{selectedColor}</div>
+                    <div className="ts-pdp-subtitle">{language==="en"?catalogEnglish(selectedColor):selectedColor}</div>
                   ) : null}
                 </div>
 
@@ -401,7 +403,7 @@ export default function ProductDetailClient({
                 <section className="ts-pdp-option">
                   <div className="ts-pdp-option-head">
                     <span>
-                      Màu: <strong>{selectedColor}</strong>
+                      {t("Màu","Color")}: <strong>{language==="en"?catalogEnglish(selectedColor):selectedColor}</strong>
                     </span>
                   </div>
 
@@ -415,8 +417,8 @@ export default function ProductDetailClient({
                         <button
                           key={color}
                           type="button"
-                          aria-label={color}
-                          title={`${color}${available ? "" : t(" — Hết hàng"," — Out of stock")}`}
+                          aria-label={language==="en"?catalogEnglish(color):color}
+                          title={`${language==="en"?catalogEnglish(color):color}${available ? "" : t(" — Hết hàng"," — Out of stock")}`}
                           className={`ts-pdp-color ${
                             selectedColor === color ? "is-active" : ""
                           } ${!available ? "is-disabled" : ""}`}
@@ -589,26 +591,26 @@ export default function ProductDetailClient({
           />}
           {bottom.mediaUrl && <section className="pdp-bottom-media" aria-label={t("Hình ảnh và video thương hiệu","Brand media")}>
             {bottom.mediaType==="VIDEO"
-              ? <video src={bottom.mediaUrl} controls playsInline preload="metadata" aria-label={bottom.mediaAlt||t("Video The 1970","The 1970 video")}/>
-              : <img src={bottom.mediaUrl} alt={bottom.mediaAlt} loading="lazy" decoding="async"/>}
+              ? <video style={{height:bottom.mediaHeight||undefined,maxHeight:bottom.mediaHeight?"none":undefined,objectFit:"cover",objectPosition:`${bottom.mediaPositionX}% ${bottom.mediaPositionY}%`}} src={bottom.mediaUrl} controls playsInline preload="metadata" aria-label={bottom.mediaAlt||t("Video The 1970","The 1970 video")}/>
+              : <img style={{height:bottom.mediaHeight||undefined,maxHeight:bottom.mediaHeight?"none":undefined,objectFit:"cover",objectPosition:`${bottom.mediaPositionX}% ${bottom.mediaPositionY}%`}} src={bottom.mediaUrl} alt={bottom.mediaAlt} loading="lazy" decoding="async"/>}
           </section>}
           {bottom.recentEnabled && <ProductRail title={t("Đã xem gần đây","Recently viewed")} language={language} columns={bottom.columns} items={recent}/>}
-          <footer className="pdp-detailed-footer">
+          <footer className="pdp-detailed-footer" style={{color:bottom.footerTextColor,backgroundImage:bottom.footerBackgroundUrl?`url(${JSON.stringify(bottom.footerBackgroundUrl)})`:undefined,backgroundSize:"cover",backgroundPosition:`${bottom.footerBackgroundX}% ${bottom.footerBackgroundY}%`,fontFamily:bottom.footerFont,"--footer-font-size":`${bottom.footerFontSize}px`,"--footer-title-size":`${bottom.footerTitleSize}px`} as CSSProperties}>
             <div className="pdp-footer-columns">
               {bottom.footerColumns.map((column,index)=><section key={index}>
                 <h2>{t(column.titleVi,column.titleEn||column.titleVi)}</h2>
-                {footerLinks(column.links).map((link,index)=><a key={index} href={link.href}
-                  onClick={()=>{if(link.href==="#pdp-shipping"){const node=document.getElementById("pdp-shipping");if(node instanceof HTMLDetailsElement)node.open=true;}}}>{t(link.vi,link.en||link.vi)}</a>)}
+                {footerLinks(column.links).map((link,index)=>link.href?<a key={index} href={link.href}
+                  onClick={()=>{if(link.href==="#pdp-shipping"){const node=document.getElementById("pdp-shipping");if(node instanceof HTMLDetailsElement)node.open=true;}}}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
               </section>)}
-              <section><h2>THE 1970</h2><p>{t(bottom.footerNoteVi,bottom.footerNoteEn)}</p>
+              <section>{bottom.newsletterEnabled?<FooterNewsletter language={language}/>:<h2>THE 1970</h2>}<p>{t(bottom.footerNoteVi,bottom.footerNoteEn)}</p>
                 {bottom.contactUrl&&<a className="pdp-footer-contact" href={bottom.contactUrl}>{t("Liên hệ với chúng tôi","Contact us")} →</a>}
               </section>
             </div>
             {bottom.socialLinks&&<nav className="pdp-footer-social" aria-label={t("Mạng xã hội","Social media")}>
-              {footerLinks(bottom.socialLinks).map((link,index)=><a key={index} href={link.href}>{t(link.vi,link.en||link.vi)}</a>)}
+              {footerLinks(bottom.socialLinks).map((link,index)=>link.href?<a key={index} href={link.href}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
             </nav>}
             <div className="pdp-footer-legal">
-              {footerLinks(bottom.legalLinks).map((link,index)=><a key={index} href={link.href}>{t(link.vi,link.en||link.vi)}</a>)}
+              {footerLinks(bottom.legalLinks).map((link,index)=>link.href?<a key={index} href={link.href}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
               <p>{bottom.copyright}</p>
             </div>
           </footer>
@@ -738,7 +740,7 @@ function DetailDrawer({language,kind,onClose,product,detail,sizes,selectedColor,
       <div className="pdp-drawer-body">
         {kind==="size"?<><p className="pdp-multiline">{product.detailInfo?.fit ?? detail.fit ?? ""}</p>{guide?<><p>{t("Số đo sản phẩm, không phải số đo cơ thể. Rộng trải phẳng × 2 là vòng tương ứng của sản phẩm.","Garment measurements, not body measurements. Double the flat width for the garment circumference.")}</p><div className="pdp-unit"><button type="button" aria-pressed={unit==="CM"} onClick={()=>setUnit("CM")}>CM</button><button type="button" aria-pressed={unit==="IN"} onClick={()=>setUnit("IN")}>INCH</button></div><div className="pdp-measure-scroll"><table><thead><tr><th>Size</th>{guide.measurements.map((m,i)=><th key={i}>{m.label}<small style={{display:"block",fontWeight:400}}>{m.kind==="FLAT"?t("Trải phẳng","Laid flat"):m.kind==="CIRCUMFERENCE"?t("Vòng","Circumference"):t("Dài","Length")}</small></th>)}</tr></thead><tbody>{guide.sizes.map(s=><tr key={s}><th scope="row">{s}</th>{guide.measurements.map((m,i)=><td key={i}>{displayMeasurement(sizeValue(guide,s,m),unit)}</td>)}</tr>)}</tbody></table></div>{guide.note?<p className="pdp-multiline">{guide.note}</p>:null}</>:table?<><div className="pdp-unit"><button type="button" aria-pressed={unit==="CM"} onClick={()=>setUnit("CM")}>CM</button><button type="button" aria-pressed={unit==="IN"} onClick={()=>setUnit("IN")}>INCH</button></div><div className="pdp-measure-scroll"><table><thead><tr>{table.headers.map((cell,i)=><th key={i}>{cell}</th>)}</tr></thead><tbody>{table.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=>j===0?<th scope="row" key={j}>{cell}</th>:<td key={j}>{convert(cell)}</td>)}</tr>)}</tbody></table></div></>:<p>{t("Chưa cập nhật bảng số đo chi tiết.","Detailed measurements are not available yet.")}{sizes.length?` ${t("Size hiện có","Available sizes")}: ${sizes.join(", ")}.`:""}</p>}</>:null}
         {kind==="material"?<>{detail.material?<section><h3>Chất liệu</h3><p className="pdp-multiline">{detail.material}</p></section>:null}{detail.care?<section><h3>{t("Chăm sóc","Care")}</h3><p className="pdp-multiline">{detail.care}</p></section>:null}{detail.origin?<section><h3>{t("Nguồn gốc","Origin")}</h3><p className="pdp-multiline">{detail.origin}</p></section>:null}{!detail.material&&!detail.care&&!detail.origin?<p>{t("Thông tin chất liệu và chăm sóc đang được cập nhật.","Material and care information will be available soon.")}</p>:null}</>:null}
-        {kind==="specifications"?<><dl className="ts-pdp-spec-list">{sku?<><dt>SKU</dt><dd>{sku}</dd></>:null}{product.category?<><dt>{t("Danh mục","Category")}</dt><dd>{product.category}</dd></>:null}{selectedColor?<><dt>{t("Màu","Color")}</dt><dd>{selectedColor}</dd></>:null}{sizes.length?<><dt>Size</dt><dd>{sizes.join(", ")}</dd></>:null}</dl>{product.description?<p className="pdp-multiline">{stripHtml(product.description)}</p>:null}</>:null}
+        {kind==="specifications"?<><dl className="ts-pdp-spec-list">{sku?<><dt>SKU</dt><dd>{sku}</dd></>:null}{product.category?<><dt>{t("Danh mục","Category")}</dt><dd>{product.category}</dd></>:null}{selectedColor?<><dt>{t("Màu","Color")}</dt><dd>{language==="en"?catalogEnglish(selectedColor):selectedColor}</dd></>:null}{sizes.length?<><dt>Size</dt><dd>{sizes.join(", ")}</dd></>:null}</dl>{product.description?<p className="pdp-multiline">{stripHtml(product.description)}</p>:null}</>:null}
         {kind==="shipping"?<p>{t("Vui lòng liên hệ The 1970 để được tư vấn về giao hàng và chính sách đổi trả hiện hành.","Please contact The 1970 for shipping and return information.")}</p>:null}
       </div>
     </div>
