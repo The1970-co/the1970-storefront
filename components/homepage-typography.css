@@ -1,0 +1,15 @@
+/* Block titles are independent from the existing hero/card text. */
+.cms-block-heading {box-sizing:border-box;width:100%;margin-inline:auto;padding-inline:var(--cms-heading-x,32px);}
+.cms-block-heading h2,.cms-block-heading p {margin:0;overflow-wrap:anywhere;text-transform:none;}
+.cms-block-heading h2 {font-family:var(--cms-title-font,Georgia,serif);font-size:var(--cms-title-size,48px);font-weight:var(--cms-title-weight,400);line-height:1.12;letter-spacing:var(--cms-title-tracking,0px);color:var(--cms-title-color,#111);}
+.cms-block-heading p {font-family:var(--cms-subtitle-font,Georgia,serif);font-size:var(--cms-subtitle-size,20px);line-height:1.35;color:var(--cms-subtitle-color,#111);}
+.cms-block-heading h2+p {margin-top:var(--cms-heading-gap,6px);}
+.cms-block-heading a {color:inherit;text-decoration:none;font:inherit;}
+@media(max-width:767px){.cms-block-heading{padding-inline:min(var(--cms-heading-x,32px),24px)}.cms-block-heading h2{font-size:var(--cms-heading-title-mobile,30px)}.cms-block-heading p{font-size:var(--cms-heading-subtitle-mobile,15px)}}
+.cms-featured-copy {display:block;margin:8px 0;}
+.cms-styled-item :is(.cms-copy-title,.cms-copy-subtitle,.cms-copy-body,.cms-copy-cta),.cms-block-heading :is(.cms-copy-title,.cms-copy-subtitle) {transition:color .2s,opacity .2s,translate .2s,text-decoration-color .2s;}
+:is(.cms-text-hover-color) :is(.cms-copy-title,.cms-copy-subtitle,.cms-copy-body,.cms-copy-cta):is(:hover,:focus-within){color:var(--cms-hover-color,#999)!important;}
+:is(.cms-text-hover-underline) :is(.cms-copy-title,.cms-copy-subtitle,.cms-copy-body,.cms-copy-cta):is(:hover,:focus-within){text-decoration:underline;text-underline-offset:4px;}
+:is(.cms-text-hover-fade) :is(.cms-copy-title,.cms-copy-subtitle,.cms-copy-body,.cms-copy-cta):is(:hover,:focus-within){opacity:.65;}
+:is(.cms-text-hover-lift) :is(.cms-copy-title,.cms-copy-subtitle,.cms-copy-body,.cms-copy-cta):is(:hover,:focus-within){translate:0 -2px;}
+@media(prefers-reduced-motion:reduce){.cms-text-hover-lift :is(.cms-copy-title,.cms-copy-subtitle,.cms-copy-body,.cms-copy-cta):hover{translate:none;}.cms-styled-item :is(.cms-copy-title,.cms-copy-subtitle,.cms-copy-body,.cms-copy-cta),.cms-block-heading :is(.cms-copy-title,.cms-copy-subtitle){transition:none}}

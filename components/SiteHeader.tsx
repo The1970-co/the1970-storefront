@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import MegaPromoCarousel, { type MegaPromo } from "./MegaPromoCarousel";
+import { normalizePromoFields, promoMedia, promoLink } from "./menu-promo-model";
 import { LANGUAGE_COOKIE, type StorefrontLanguage } from "@/lib/storefront-language";
 import { usePathname } from "next/navigation";
 import {
@@ -28,14 +30,7 @@ type NavColumn = {
   links: NavLink[];
 };
 
-type NavPromo = {
-  id: string;
-  enabled: boolean;
-  imageUrl: string;
-  titleVi: string;
-  titleEn?: string;
-  link: string;
-};
+type NavPromo = MegaPromo;
 
 type NavigationSettings = {
   menuFontFamily: "SERIF" | "SANS";
@@ -341,16 +336,16 @@ function normalizeNavigation(raw: any): NavigationConfig {
               }))
             : [],
           promos: rawPromos
-            .slice(0, 2)
             .map((promo: any, promoIndex: number) => ({
               id: String(promo?.id || `promo-${index}-${promoIndex}`),
               enabled: promo?.enabled !== false,
-              imageUrl: String(promo?.imageUrl || ""),
+              ...normalizePromoFields(promo),
+              imageUrl: promoMedia(promo?.imageUrl),
               titleVi: String(
-                promo?.titleVi || promo?.titleEn || item?.labelVi || "",
+                promo?.titleVi || promo?.titleEn || "",
               ),
               titleEn: String(promo?.titleEn || ""),
-              link: String(promo?.link || item?.link || "/"),
+              link: promoLink(promo?.link) || promoLink(item?.link) || "/",
             })),
         } satisfies NavItem;
       })
@@ -708,8 +703,7 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
 
               const open = openId === item.id;
               const promoItems = item.promos
-                .filter((promo) => promo.enabled && promo.imageUrl)
-                .slice(0, 2);
+                .filter((promo) => promo.enabled && (promo.mediaType === "video" ? promo.videoUrl : promo.imageUrl));
 
               return (
                 <div
@@ -776,29 +770,7 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
                         </div>
                       </div>
 
-                      {promoItems.length ? (
-                        <div
-                          className={`site-mega-promos count-${promoItems.length}`}
-                        >
-                          {promoItems.map((promo) => (
-                            <Link
-                              className="site-mega-promo"
-                              href={promo.link || item.link || "/"}
-                              key={promo.id}
-                              onClick={closeMenu}
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={promo.imageUrl}
-                                alt={navLabel(promo.titleVi,promo.titleEn)||navLabel(item.labelVi,item.labelEn)}
-                              />
-                              <span>
-                                {navLabel(promo.titleVi,promo.titleEn)||navLabel(item.labelVi,item.labelEn)}
-                              </span>
-                            </Link>
-                          ))}
-                        </div>
-                      ) : null}
+                      {open && promoItems.length > 0 ? <MegaPromoCarousel key={item.id} promos={promoItems} mobile={isMobile} label={navLabel} onNavigate={closeMenu} menuLink={item.link} menuLabel={navLabel(item.labelVi,item.labelEn)} /> : null}
                     </div>
                   </section>
                 </div>

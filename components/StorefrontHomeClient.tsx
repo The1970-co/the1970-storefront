@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import "./homepage-blocks.css";
+import "./homepage-typography.css";
 import "./hero-video-mobile.css";
 import { homepageEnglish } from "@/lib/homepage-language";
 import type { StorefrontLanguage } from "@/lib/storefront-language";
@@ -88,6 +89,7 @@ function miniCaptionLineStyle(item: HomepageItem, key: "titleVi" | "subtitleVi")
   const size=title?style.titleFontSizePx:style.subtitleFontSizePx;
   const n=Number(size);
   return {
+    ...copyStyle(item,title?"title":"subtitle"),
     fontFamily:source?`"${source}", ${font}`:font,
     ...(size!=null&&size!==""&&Number.isFinite(n)?{fontSize: `min(${title?Math.max(12,Math.min(120,n)):Math.max(8,Math.min(40,n))}px, var(--mobile-mini-${title?"title":"subtitle"}-limit, ${title?120:40}px))`}:{}),
     ...(title&&style.titleFontWeight!=null&&Number.isFinite(Number(style.titleFontWeight))?{fontWeight:ts.titleFontWeight}:{}),
@@ -112,10 +114,7 @@ function editorialHeroTypography(item: HomepageItem): HeroTypography {
 function cmsItemTextStyle(item: HomepageItem | null | undefined) {
   const style = ((item as any)?.style || {}) as Record<string, any>;
 
-  const font = (value: unknown) =>
-    value === "SERIF"
-      ? 'Georgia, "Times New Roman", serif'
-      : "Arial, sans-serif";
+  const font = (value: unknown) => homeFont(value) || "Arial, sans-serif";
 
   return {
     positionY:
@@ -277,9 +276,9 @@ function homeItemPresentation(item: HomepageItem | null) {
   const hover=settings.hoverEffect;
   const hoverClass=hover==="LIFT"?"cms-hover-lift":hover==="ZOOM"?"cms-hover-zoom":hover==="BRIGHTEN"?"cms-hover-brighten":"";
   return {
-    className:`homepage-styled-card cms-styled-item ${reveal} ${hoverClass}`,
+    className:`homepage-styled-card cms-styled-item ${reveal} ${hoverClass} ${textHoverClass(settings)}`,
     style:{
-      ...box,...homeBlockMargin(settings),
+      ...box,...homeBlockMargin(settings),...cardTextVariables(settings),
       opacity:reveal?undefined:box.opacity,
       "--home-item-opacity":box.opacity??1,
       "--cms-image-fit":settings.imageFit==="CONTAIN"?"contain":settings.imageFit==="COVER"?"cover":undefined,
@@ -460,9 +459,10 @@ export default function StorefrontHomeClient({
                     <div className="editorial-hero-content" style={cmsTextContainerStyle(heroItem)}>
                       {heroItem.subtitleVi ? (
                         <div
-                          className="editorial-kicker"
+                          className="editorial-kicker cms-copy-subtitle"
                           style={{
                             ...cmsTextLineStyle(heroItem),
+                            ...copyStyle(heroItem,"subtitle"),
                             fontFamily: cmsItemTextStyle(heroItem).subtitleFont,
                             fontSize: `min(${cmsItemTextStyle(heroItem).subtitleFontSizePx}px, var(--mobile-cms-subtitle-limit, 40px))`,
                           }}
@@ -472,9 +472,9 @@ export default function StorefrontHomeClient({
                       ) : null}
 
                       {heroItem.titleVi ? (
-                        <h2
-                          style={{
+                        <h2 className="cms-copy-title" style={{
                             ...cmsTextLineStyle(heroItem),
+                            ...copyStyle(heroItem,"title"),
                             fontFamily: cmsItemTextStyle(heroItem).titleFont,
                             fontSize: `min(${cmsItemTextStyle(heroItem).titleFontSizePx}px, var(--mobile-cms-title-limit, 120px))`,
                             fontWeight: cmsItemTextStyle(heroItem).titleFontWeight,
@@ -486,9 +486,9 @@ export default function StorefrontHomeClient({
                       ) : null}
 
                       {heroItem.bodyVi ? (
-                        <p
-                          style={{
+                        <p className="cms-copy-body" style={{
                             ...cmsTextLineStyle(heroItem),
+                            ...copyStyle(heroItem,"body"),
                             fontFamily: cmsItemTextStyle(heroItem).bodyFont,
                             fontSize: `min(${cmsItemTextStyle(heroItem).bodyFontSizePx}px, var(--mobile-cms-body-limit, 60px))`,
                           }}
@@ -501,7 +501,7 @@ export default function StorefrontHomeClient({
                         <div className="editorial-hero-actions">
                           <Link
                             href={heroItem.link || "/collections/all"}
-                            className="btn-light"
+                            className="btn-light cms-copy-cta" style={copyStyle(heroItem,"cta")}
                           >
                             {heroItem.ctaVi}
                           </Link>
@@ -538,10 +538,11 @@ export default function StorefrontHomeClient({
                       <div className="editorial-intro-inner" style={cmsTextContainerStyle(introItem)}>
                         {introItem.subtitleVi ? (
                           <div
-                            className="editorial-side-kicker"
+                            className="editorial-side-kicker cms-copy-subtitle"
                             style={{
                               ...cmsTextLineStyle(introItem),
-                              fontFamily: cmsItemTextStyle(introItem).subtitleFont,
+                              ...copyStyle(introItem,"subtitle"),
+                            fontFamily: cmsItemTextStyle(introItem).subtitleFont,
                               fontSize: `min(${cmsItemTextStyle(introItem).subtitleFontSizePx}px, var(--mobile-cms-subtitle-limit, 40px))`,
                             }}
                           >
@@ -550,10 +551,10 @@ export default function StorefrontHomeClient({
                         ) : null}
 
                         {introItem.titleVi ? (
-                          <h3
-                            style={{
+                          <h3 className="cms-copy-title" style={{
                               ...cmsTextLineStyle(introItem),
-                              fontFamily: cmsItemTextStyle(introItem).titleFont,
+                              ...copyStyle(introItem,"title"),
+                            fontFamily: cmsItemTextStyle(introItem).titleFont,
                               fontSize: `min(${cmsItemTextStyle(introItem).titleFontSizePx}px, var(--mobile-cms-title-limit, 120px))`,
                               fontWeight: cmsItemTextStyle(introItem).titleFontWeight,
                               lineHeight: cmsItemTextStyle(introItem).titleLineHeight,
@@ -564,10 +565,10 @@ export default function StorefrontHomeClient({
                         ) : null}
 
                         {introItem.bodyVi ? (
-                          <p
-                            style={{
+                          <p className="cms-copy-body" style={{
                               ...cmsTextLineStyle(introItem),
-                              fontFamily: cmsItemTextStyle(introItem).bodyFont,
+                              ...copyStyle(introItem,"body"),
+                            fontFamily: cmsItemTextStyle(introItem).bodyFont,
                               fontSize: `min(${cmsItemTextStyle(introItem).bodyFontSizePx}px, var(--mobile-cms-body-limit, 60px))`,
                             }}
                           >
@@ -578,7 +579,7 @@ export default function StorefrontHomeClient({
                         {introItem.ctaVi ? (
                           <Link
                             href={introItem.link || "/collections/all"}
-                            className="the1970-story-btn"
+                            className="the1970-story-btn cms-copy-cta" style={copyStyle(introItem,"cta")}
                           >
                             {introItem.ctaVi}
                           </Link>
@@ -631,8 +632,8 @@ export default function StorefrontHomeClient({
                               style={miniCaptionStyle(item)}
                             >
                               <div className="cms-mini-caption-text">
-                                {item.titleVi ? <h4 style={miniCaptionLineStyle(item,"titleVi")}>{miniCaptionText(item,"titleVi")}</h4> : null}
-                                {item.subtitleVi ? <span style={miniCaptionLineStyle(item,"subtitleVi")}>{miniCaptionText(item,"subtitleVi")}</span> : null}
+                                {item.titleVi ? <h4 className="cms-copy-title" style={miniCaptionLineStyle(item,"titleVi")}>{miniCaptionText(item,"titleVi")}</h4> : null}
+                                {item.subtitleVi ? <span className="cms-copy-subtitle" style={miniCaptionLineStyle(item,"subtitleVi")}>{miniCaptionText(item,"subtitleVi")}</span> : null}
                               </div>
                             </Link>
                           ) : null}
@@ -701,23 +702,23 @@ export default function StorefrontHomeClient({
                 storyWideItem.titleVi ||
                 storyWideItem.bodyVi ||
                 storyWideItem.ctaVi) ? (
-                <div className="the1970-story-content">
+                <div className="the1970-story-content" style={storyWideItem.style?.textPositionY||storyWideItem.style?.textAlign?cmsTextContainerStyle(storyWideItem):undefined}>
                   {storyWideItem.subtitleVi ? (
-                    <div className="the1970-story-kicker">
+                    <div className="the1970-story-kicker cms-copy-subtitle" style={copyStyle(storyWideItem,"subtitle")}>
                       {storyWideItem.subtitleVi}
                     </div>
                   ) : null}
 
                   {storyWideItem.titleVi ? (
-                    <h2>{storyWideItem.titleVi}</h2>
+                    <h2 className="cms-copy-title" style={copyStyle(storyWideItem,"title")}>{storyWideItem.titleVi}</h2>
                   ) : null}
 
                   {storyWideItem.bodyVi ? (
-                    <p>{storyWideItem.bodyVi}</p>
+                    <p className="cms-copy-body" style={copyStyle(storyWideItem,"body")}>{storyWideItem.bodyVi}</p>
                   ) : null}
 
                   {storyWideItem.ctaVi ? (
-                    <span className="the1970-story-btn">
+                    <span className="the1970-story-btn cms-copy-cta" style={copyStyle(storyWideItem,"cta")}>
                       {storyWideItem.ctaVi}
                     </span>
                   ) : null}
@@ -769,7 +770,7 @@ export default function StorefrontHomeClient({
             {(block.titleVi ||
               block.settings?.viewAllLabelVi) ? (
               <div className="the1970-products-head">
-                {block.titleVi ? (
+                {block.titleVi && !(block.settings?.heading?.enabled===true && (block.settings.heading.titleVi||block.settings.heading.titleEn||block.settings.heading.subtitleVi||block.settings.heading.subtitleEn)) ? (
                   <div className="the1970-products-title">
                     <span />
                     <h2>{block.titleVi}</h2>
@@ -888,14 +889,15 @@ export default function StorefrontHomeClient({
       <main className="homepage-block-stack">
         {visibleBlocks.map(block=>{
           const content=renderBlock(block);
-          if(content===null)return null;
           const settings=block.settings;
+          const heading=<BlockHeading settings={settings} language={language}/>;
+          if(content===null && settings?.heading?.enabled!==true)return null;
           const animation=settings?.enterAnimation;
           const reveal=animation==="FADE"?"cms-reveal cms-anim-fade":animation==="FADE_UP"?"cms-reveal cms-anim-fade-up":animation==="ZOOM_IN"?"cms-reveal cms-anim-zoom-in":"";
           const hover=settings?.hoverEffect;
           const hoverClass=hover==="LIFT"?"cms-hover-lift":hover==="ZOOM"?"cms-hover-zoom":hover==="BRIGHTEN"?"cms-hover-brighten":"";
           return <div key={block.id} className="homepage-block" data-homepage-block={block.id} style={homeBlockMargin(settings)}>
-            <div className="homepage-block-inner" style={homeBlockBox(settings)}><div className={`homepage-block-content ${reveal} ${hoverClass}`}>{content}</div></div>
+            <div className="homepage-block-inner" style={homeBlockBox(settings)}>{heading}<div className={`homepage-block-content ${reveal} ${hoverClass}`}>{content}</div></div>
           </div>;
         })}
       </main>
@@ -994,16 +996,16 @@ function FullBleedHero({
 
       <div className="cms-fullbleed-content">
         {item.subtitleVi ? (
-          <div className="cms-fullbleed-kicker">{item.subtitleVi}</div>
+          <div className="cms-fullbleed-kicker cms-copy-subtitle" style={copyStyle(item,"subtitle")}>{item.subtitleVi}</div>
         ) : null}
 
-        {item.titleVi ? <h1>{item.titleVi}</h1> : null}
-        {item.bodyVi ? <p>{item.bodyVi}</p> : null}
+        {item.titleVi ? <h1 className="cms-copy-title" style={copyStyle(item,"title")}>{item.titleVi}</h1> : null}
+        {item.bodyVi ? <p className="cms-copy-body" style={copyStyle(item,"body")}>{item.bodyVi}</p> : null}
 
         {item.ctaVi ? (
           <Link
             href={item.link || "/collections/all"}
-            className="cms-fullbleed-cta"
+            className="cms-fullbleed-cta cms-copy-cta" style={copyStyle(item,"cta")}
           >
             {item.ctaVi}
           </Link>
@@ -1144,10 +1146,10 @@ function FeaturedCard({
   const presentation=homeItemPresentation(item);
   return (
     <Link href={href} className={`the1970-featured-card ${presentation.className}`} style={presentation.style}>
-      {title ? (
+      {(title||item.subtitleVi) ? (
         <div className="the1970-featured-head">
           <span />
-          <h3>{title}</h3>
+          {item.subtitleVi?<div>{title&&<h3 className="cms-copy-title" style={copyStyle(item,"title")}>{title}</h3>}<div className="cms-copy-subtitle" style={copyStyle(item,"subtitle")}>{item.subtitleVi}</div></div>:<h3 className="cms-copy-title" style={copyStyle(item,"title")}>{title}</h3>}
         </div>
       ) : null}
 
@@ -1162,6 +1164,7 @@ function FeaturedCard({
           ) : null}
         </div>
       ) : null}
+      {item.bodyVi&&<p className="cms-copy-body cms-featured-copy" style={copyStyle(item,"body")}>{item.bodyVi}</p>}{item.ctaVi&&<span className="cms-copy-cta cms-featured-copy" style={copyStyle(item,"cta")}>{item.ctaVi}</span>}
     </Link>
   );
 }
@@ -1192,16 +1195,17 @@ function StorySplit({
         </>
       ) : null}
 
-      {(kicker || title || button) ? (
-        <div className="the1970-story-content">
+      {(kicker || title || button || item.bodyVi) ? (
+        <div className="the1970-story-content" style={item.style?.textPositionY||item.style?.textAlign?cmsTextContainerStyle(item):undefined}>
           {kicker ? (
-            <div className="the1970-story-kicker">{kicker}</div>
+            <div className="the1970-story-kicker cms-copy-subtitle" style={copyStyle(item,"subtitle")}>{kicker}</div>
           ) : null}
 
-          {title ? <h2>{title}</h2> : null}
+          {title ? <h2 className="cms-copy-title" style={copyStyle(item,"title")}>{title}</h2> : null}
+          {item.bodyVi ? <p className="cms-copy-body" style={copyStyle(item,"body")}>{item.bodyVi}</p> : null}
 
           {button ? (
-            <span className="the1970-story-btn">{button}</span>
+            <span className="the1970-story-btn cms-copy-cta" style={copyStyle(item,"cta")}>{button}</span>
           ) : null}
         </div>
       ) : null}
@@ -1345,4 +1349,43 @@ function HeroVideoMedia({item,theme}:{item:HomepageItem;theme:string}) {
       </div>
     </div>
   </>;
+}
+
+
+function homeFont(value:unknown):string|undefined {
+  switch(value){case "SERIF":return 'Georgia, "Times New Roman", serif';case "SANS":return 'Arial, sans-serif';case "TIMES":return '"Times New Roman", Times, serif';case "BASKERVILLE":return 'Baskerville, Georgia, serif';case "SYSTEM":return '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';case "VERDANA":return 'Verdana, sans-serif';default:return undefined;}
+}
+function homeTextColor(value:unknown){return typeof value==="string"&&/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())?value.trim():undefined;}
+function textHoverClass(s:Record<string,any>){return ["COLOR","UNDERLINE","FADE","LIFT"].includes(s.textHoverEffect)?`cms-text-hover-${s.textHoverEffect.toLowerCase()}`:"";}
+function cardTextVariables(s:Record<string,any>){
+  const vars:Record<string,string|number>={};
+  for(const role of ["title","subtitle","body","cta"]){
+    const color=homeTextColor(s[`${role}Color`]);if(color)vars[`--cms-${role}-color`]=color;
+    const font=homeFont(s[`${role}Font`]);if(font)vars[`--cms-${role}-font`]=font;
+    const raw=s[`${role}FontSizePx`];if(raw!=null&&raw!==""&&Number.isFinite(Number(raw)))vars[`--cms-${role}-size`]=`${homeNumber(raw,20,8,120)}px`;
+  }
+  if(s.titleFontWeight!=null)vars['--cms-title-weight']=homeNumber(s.titleFontWeight,400,100,900);
+  if(s.titleLineHeight!=null)vars['--cms-title-leading']=homeNumber(s.titleLineHeight,1.08,.8,2);
+  if(s.titleLetterSpacingPx!=null)vars['--cms-title-tracking']=`${homeNumber(s.titleLetterSpacingPx,0,-2,12)}px`;
+  const hover=homeTextColor(s.textHoverColor);if(hover)vars['--cms-hover-color']=hover;
+  return vars;
+}
+function BlockHeading({settings,language}:{settings:HomeBlockSettings;language:StorefrontLanguage}){
+  const h=settings?.heading;if(!h||h.enabled!==true)return null;
+  const title=language==="en"?homepageEnglish(h.titleVi||"",h.titleEn):h.titleVi||h.titleEn||"";
+  const subtitle=language==="en"?homepageEnglish(h.subtitleVi||"",h.subtitleEn):h.subtitleVi||h.subtitleEn||"";
+  if(!title&&!subtitle)return null;
+  const link=typeof h.link==="string"&&(/^(https?:\/\/|\/(?!\/)|#)/i.test(h.link.trim()))?h.link.trim():"";
+  const x=homeNumber(h.paddingXPx,32,0,240);
+  const style={...cardTextVariables(h),"--cms-title-color":homeTextColor(h.titleColor)||"#111111","--cms-subtitle-color":homeTextColor(h.subtitleColor)||"#111111","--cms-title-font":homeFont(h.titleFont)||homeFont("SERIF"),"--cms-subtitle-font":homeFont(h.subtitleFont)||homeFont("SERIF"),"--cms-title-size":`${homeNumber(h.titleFontSizePx,48,12,120)}px`,"--cms-subtitle-size":`${homeNumber(h.subtitleFontSizePx,20,8,60)}px`,"--cms-heading-title-mobile":`${homeNumber(h.titleMobileSizePx,30,12,80)}px`,"--cms-heading-subtitle-mobile":`${homeNumber(h.subtitleMobileSizePx,15,8,40)}px`,"--cms-title-weight":homeNumber(h.titleFontWeight,400,100,900),"--cms-heading-gap":`${homeNumber(h.lineGapPx,6,0,80)}px`,"--cms-heading-x":`${x}px`,paddingTop:homeNumber(h.paddingTopPx,24,0,240),paddingBottom:homeNumber(h.paddingBottomPx,24,0,240),maxWidth:homeNumber(h.maxWidthPx,0,0,2400)||undefined,textAlign:h.align==="CENTER"?"center":h.align==="RIGHT"?"right":"left"} as CSSProperties;
+  return <header className={`cms-block-heading ${textHoverClass(h)}`} style={style}>{title&&<h2 className="cms-copy-title">{link?<Link href={link}>{title}</Link>:title}</h2>}{subtitle&&<p className="cms-copy-subtitle">{subtitle}</p>}</header>;
+}
+
+function copyStyle(item:HomepageItem|null|undefined,role:"title"|"subtitle"|"body"|"cta"):CSSProperties {
+  const s=item?.style||{};const result:CSSProperties={};
+  const color=homeTextColor(s[`${role}Color`]);if(color)result.color=color;
+  const font=homeFont(s[`${role}Font`]);if(font)result.fontFamily=font;
+  const raw=s[`${role}FontSizePx`];if(raw!=null&&raw!==""&&Number.isFinite(Number(raw)))result.fontSize=`min(${homeNumber(raw,20,8,120)}px, ${role==="title"?"var(--mobile-cms-title-limit,120px)":role==="subtitle"?"var(--mobile-cms-subtitle-limit,40px)":"var(--mobile-cms-body-limit,60px)"})`;
+  if(role==="title"){if(s.titleFontWeight!=null)result.fontWeight=homeNumber(s.titleFontWeight,400,100,900);if(s.titleLineHeight!=null)result.lineHeight=homeNumber(s.titleLineHeight,1.08,.8,2);if(s.titleLetterSpacingPx!=null)result.letterSpacing=homeNumber(s.titleLetterSpacingPx,0,-2,12);}
+  return result;
 }
