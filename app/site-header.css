@@ -678,3 +678,76 @@
 @media (min-width: 901px) {
   .site-mainnav.site-mobile-drawer { display: none !important; }
 }
+
+/* Optional two-row header. The original inline layout remains unchanged. */
+.site-stacked-search { display: none; }
+@media (min-width: 901px) {
+  .site-shell-header.is-stacked .site-header-row,
+  body:has(.pdp-preview) .site-shell-header.is-stacked .site-header-row {
+    max-width: var(--stacked-header-width, 1540px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: minmax(var(--brand-row-height, 100px), auto) minmax(var(--nav-row-height, 48px), auto);
+    column-gap: 16px;
+    row-gap: var(--header-row-gap, 8px);
+    min-height: 0;
+  }
+  .site-shell-header.is-stacked .site-brand {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    max-width: 100%;
+    min-width: 0;
+    transform-origin: center;
+    white-space: nowrap;
+  }
+  .site-shell-header.is-stacked .site-stacked-search {
+    display: inline-flex;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    color: var(--site-header-text);
+    text-decoration: none;
+  }
+  .site-shell-header.is-stacked .site-header-actions {
+    grid-column: 3;
+    grid-row: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .site-shell-header.is-stacked .site-mainnav,
+  body:has(.pdp-preview) .site-shell-header.is-stacked .site-mainnav:not(.site-mobile-drawer) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    min-height: var(--nav-row-height, 48px);
+    align-self: stretch;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 var(--menu-gap);
+  }
+  .site-shell-header.is-stacked .site-mainnav > .site-nav-link,
+  .site-shell-header.is-stacked .site-nav-item { min-height: 32px; }
+  .site-shell-header.is-stacked .site-mainnav > .site-nav-link { align-self: stretch; }
+}
+@media (max-width: 900px) {
+  .site-shell-header.is-stacked .site-header-row {
+    min-height: var(--mobile-brand-height, 62px);
+  }
+}
+
+@media (min-width: 901px) {
+  body:has(.site-shell-header.is-stacked.is-sticky) .ts-pdp .ts-pdp-sticky,
+  body:has(.site-shell-header.is-stacked.is-sticky) .pdp-rl-desktop .pdp-rl-thumbs,
+  body:has(.site-shell-header.is-stacked.is-sticky) .ts-pdp.pdp-rl .pdp-style-with,
+  body:has(.site-shell-header.is-stacked.is-sticky) .web-checkout {
+    top: calc(var(--stacked-sticky-header-height, 156px) + 12px);
+  }
+  .site-shell-header.is-stacked .site-mega {
+    min-height: 0;
+    max-height: min(620px, max(0px, calc(100dvh - var(--stacked-sticky-header-height, 180px))));
+  }
+}

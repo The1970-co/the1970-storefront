@@ -46,6 +46,12 @@ type NavigationSettings = {
   headerLogoUrl: string;
   headerLogoWidth: number;
   headerLogoAlign: "LEFT" | "CENTER" | "RIGHT";
+  headerLayout: "INLINE" | "STACKED";
+  headerBrandHeight: number;
+  headerMenuHeight: number;
+  headerRowGap: number;
+  headerMaxWidth: number;
+  headerMobileHeight: number;
 };
 
 type NavItem = {
@@ -83,6 +89,12 @@ const DEFAULT_NAV_SETTINGS: NavigationSettings = {
   headerLogoUrl: "",
   headerLogoWidth: 118,
   headerLogoAlign: "LEFT",
+  headerLayout: "INLINE",
+  headerBrandHeight: 100,
+  headerMenuHeight: 48,
+  headerRowGap: 8,
+  headerMaxWidth: 1540,
+  headerMobileHeight: 62,
 };
 
 const FALLBACK_NAVIGATION: NavigationConfig = {
@@ -285,6 +297,12 @@ function normalizeNavigation(raw: any): NavigationConfig {
           DEFAULT_NAV_SETTINGS.announcementTextVi,
       ).trim() || DEFAULT_NAV_SETTINGS.announcementTextVi,
     announcementLink: String(rawSettings.announcementLink || "").trim(),
+      headerLayout: rawSettings.headerLayout === "STACKED" ? "STACKED" : "INLINE",
+      headerBrandHeight: clampNumber(rawSettings.headerBrandHeight ?? DEFAULT_NAV_SETTINGS.headerBrandHeight, 64, 200, DEFAULT_NAV_SETTINGS.headerBrandHeight),
+      headerMenuHeight: clampNumber(rawSettings.headerMenuHeight ?? DEFAULT_NAV_SETTINGS.headerMenuHeight, 32, 100, DEFAULT_NAV_SETTINGS.headerMenuHeight),
+      headerRowGap: clampNumber(rawSettings.headerRowGap ?? DEFAULT_NAV_SETTINGS.headerRowGap, 0, 48, DEFAULT_NAV_SETTINGS.headerRowGap),
+      headerMaxWidth: clampNumber(rawSettings.headerMaxWidth ?? DEFAULT_NAV_SETTINGS.headerMaxWidth, 900, 2400, DEFAULT_NAV_SETTINGS.headerMaxWidth),
+      headerMobileHeight: clampNumber(rawSettings.headerMobileHeight ?? DEFAULT_NAV_SETTINGS.headerMobileHeight, 54, 100, DEFAULT_NAV_SETTINGS.headerMobileHeight),
     headerLogoUrl: String(rawSettings.headerLogoUrl || "").trim(),
     headerLogoWidth: clampNumber(
       rawSettings.headerLogoWidth,
@@ -617,7 +635,29 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
     [navigation.items],
   );
 
+  const stacked = navigation.settings.headerLayout === "STACKED";
+  // Keep sticky product galleries and purchase panels below the taller header.
+  useLayoutEffect(() => {
+    const header = rootRef.current;
+    const root = document.documentElement;
+    if (!header || !stacked || !navigation.settings.headerSticky) return;
+    const sync = () => root.style.setProperty("--stacked-sticky-header-height", `${Math.ceil(header.getBoundingClientRect().height)}px`);
+    sync();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    observer?.observe(header);
+    window.addEventListener("resize", sync);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", sync);
+      root.style.removeProperty("--stacked-sticky-header-height");
+    };
+  }, [stacked, navigation.settings.headerSticky]);
   const headerStyle = {
+    "--brand-row-height": `${navigation.settings.headerBrandHeight}px`,
+    "--nav-row-height": `${navigation.settings.headerMenuHeight}px`,
+    "--header-row-gap": `${navigation.settings.headerRowGap}px`,
+    "--stacked-header-width": `${navigation.settings.headerMaxWidth}px`,
+    "--mobile-brand-height": `${navigation.settings.headerMobileHeight}px`,
     "--site-header-bg": surface,
     "--site-header-text": surfaceText,
     "--menu-font-family":
@@ -785,7 +825,7 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
         ref={rootRef}
         className={`site-shell-header${
           navigation.settings.headerSticky ? " is-sticky" : ""
-        }`}
+        }${stacked ? " is-stacked" : ""}`}
         style={headerStyle}
       >
         {navigation.settings.announcementEnabled ? (
@@ -817,6 +857,11 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
             <span />
           </button>
 
+          {stacked ? (
+            <Link className="site-stacked-search" href="/collections/all" aria-label={t("Tìm kiếm", "Search")} title={t("Tìm kiếm", "Search")} onClick={closeMenu}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+            </Link>
+          ) : null}
           <Link
             className="site-brand"
             href="/"
@@ -824,7 +869,7 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
             onClick={closeMenu}
             style={{
               justifyContent:
-                navigation.settings.headerLogoAlign === "CENTER"
+                stacked || navigation.settings.headerLogoAlign === "CENTER"
                   ? "center"
                   : navigation.settings.headerLogoAlign === "RIGHT"
                     ? "flex-end"
@@ -854,7 +899,7 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
           {!isMobile ? navigationContent : null}
 
           <div className="site-header-actions">
-            <Link href="/collections/all">{t("TÌM KIẾM","SEARCH")}</Link>
+            {!stacked ? <Link href="/collections/all">{t("TÌM KIẾM","SEARCH")}</Link> : null}
             <button type="button" className="site-locale-toggle" style={{background:"none",border:0,padding:0,color:"inherit",font:"inherit",cursor:"pointer"}} onClick={switchLanguage} aria-label={t("Chuyển sang tiếng Anh","Switch to Vietnamese")}>{english?"VIE":"ENG"}</button>
             <Link href="/account" aria-label={t("Tài khoản","Account")} title={t("Tài khoản","Account")} className="site-account" onClick={closeMenu} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0,minHeight:44}}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg>

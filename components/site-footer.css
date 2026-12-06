@@ -31,4 +31,4 @@
 .pdp-detailed-footer .pdp-footer-columns h2 {font-family:inherit;font-size:var(--footer-title-size,12px);color:inherit;}
 .pdp-detailed-footer .pdp-footer-columns a,.pdp-detailed-footer .pdp-footer-text,.pdp-detailed-footer .pdp-footer-columns p,.pdp-detailed-footer .pdp-footer-legal,.pdp-detailed-footer .pdp-footer-social {font-family:inherit;font-size:var(--footer-font-size,13px);color:inherit;}
 
-.pdp-detailed-footer {max-width:1640px;width:100%;margin:clamp(32px,5vw,72px) auto 0;box-sizing:border-box;color:#242424;}
+.pdp-detailed-footer {max-width:none;width:100%;margin:clamp(32px,5vw,72px) auto 0;box-sizing:border-box;color:#242424;}

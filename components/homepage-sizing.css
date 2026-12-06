@@ -1,0 +1,53 @@
+/* Homepage surfaces inherit the site through transparent wrappers. Explicit
+   block background belongs to the inner container; legacy section fills must
+   not paint over it. Scope to homepage only, not collections or overlays. */
+.homepage-block-stack > .homepage-block > .homepage-block-inner {
+  box-sizing: border-box;
+  width: var(--home-block-width-desktop, 100%);
+}
+.homepage-block-inner .homepage-block-content > :is(.the1970-story-block,.the1970-story-split,.the1970-featured-row,.the1970-products-section,.the1970-editorial),
+.homepage-block-inner .homepage-block-content .the1970-products-head {
+  background-color: transparent !important;
+}
+/* Caption areas follow the enclosing block rather than painting a separate
+   strip of the global theme. Explicit card background stays on the card. */
+.homepage-block-inner .homepage-block-content :is(.editorial-mini-content,.the1970-featured-head,.product-card .product-info) {
+  background-color: transparent !important;
+}
+.homepage-block-inner .editorial-mini-card { background-color: transparent; }
+/* These are media frame heights, never a fixed height on the whole CMS
+   wrapper: headings, multiple rows, padding and category panels remain visible. */
+@media (min-width:768px) {
+  .homepage-block[data-desktop-height="custom"] .homepage-block-content { --home-media-height: var(--home-block-height-desktop); }
+  .homepage-block[data-desktop-height="custom"] .homepage-block-content > .cms-fullbleed-hero {
+    min-height: var(--home-media-height) !important;
+  }
+  .homepage-block[data-desktop-height="custom"] .the1970-story-media {
+    height: var(--home-media-height); min-height: 0; aspect-ratio: auto;
+  }
+  .homepage-block[data-desktop-height="custom"] .editorial-hero {
+    height: var(--home-media-height); min-height: 0; max-height: none;
+  }
+  .homepage-block[data-desktop-height="custom"] :is(.the1970-featured-image,.product-thumb) {
+    height: var(--home-media-height); aspect-ratio: auto;
+  }
+}
+@media (min-width:992px) {
+  .homepage-block[data-desktop-height="custom"] .editorial-side {
+    height: var(--home-media-height); min-height: 0; max-height: none;
+  }
+}
+@media (max-width:767px) {
+  .homepage-block-stack > .homepage-block > .homepage-block-inner { width: var(--home-block-width-mobile, 100%); }
+  .homepage-block[data-mobile-height="custom"] .homepage-block-content { --home-media-height: var(--home-block-height-mobile); }
+  .homepage-block[data-mobile-height="custom"] .homepage-block-content > .cms-fullbleed-hero:not(.hero-video-responsive),
+  .homepage-block[data-mobile-height="custom"] :is(.editorial-hero,.the1970-story-media) {
+    min-height: var(--home-media-height) !important; height: auto; max-height: none; aspect-ratio: auto;
+  }
+  .homepage-block[data-mobile-height="custom"] .cms-fullbleed-hero.hero-video-responsive .hero-video-stage {
+    height: var(--home-media-height);
+  }
+  .homepage-block[data-mobile-height="custom"] :is(.the1970-featured-image,.product-thumb) {
+    height: var(--home-media-height); aspect-ratio: auto;
+  }
+}

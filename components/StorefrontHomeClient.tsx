@@ -3,6 +3,7 @@
 import Link from "next/link";
 import "./homepage-blocks.css";
 import "./homepage-typography.css";
+import "./homepage-sizing.css";
 import "./hero-video-mobile.css";
 import { homepageEnglish } from "@/lib/homepage-language";
 import type { StorefrontLanguage } from "@/lib/storefront-language";
@@ -262,6 +263,29 @@ function homeBlockBox(settings: HomeBlockSettings): CSSProperties {
     boxShadow:shadow==="SOFT"?"0 4px 12px #0002":shadow==="MEDIUM"?"0 8px 22px #0003":shadow==="STRONG"?"0 12px 32px #0005":undefined,
     overflow:settings?.overflow==="VISIBLE"?"visible":settings?.overflow==="CLIP"||radius?"clip":undefined,
   };
+}
+
+// Block dimensions are independent of individual card styles. Zero height keeps
+// the original responsive layout; mobile is independent of desktop.
+function homeBlockDimensions(settings: HomeBlockSettings): CSSProperties {
+  const desktopWidth=homeNumber(settings?.blockWidthPct,100,20,100);
+  const mobileWidth=homeNumber(settings?.blockMobileWidthPct,100,20,100);
+  const desktopHeight=homeNumber(settings?.blockHeightPx,0,0,1600);
+  const mobileHeight=homeNumber(settings?.blockMobileHeightPx,0,0,1200);
+  const maxWidth=homeNumber(settings?.maxWidthPx,0,0,2400);
+  const align=settings?.containerAlign;
+  const box=homeBlockBox(settings);
+  return {
+    ...box,
+    marginLeft:align==="LEFT"?0:"auto",
+    marginRight:align==="RIGHT"?0:"auto",
+    maxWidth:maxWidth||"100%",
+    backgroundColor:settings?.blockBackgroundMode==="SITE"?"transparent":box.backgroundColor,
+    "--home-block-width-desktop":`${desktopWidth}%`,
+    "--home-block-width-mobile":`${mobileWidth}%`,
+    "--home-block-height-desktop":desktopHeight?`${Math.max(120,desktopHeight)}px`:undefined,
+    "--home-block-height-mobile":mobileHeight?`${Math.max(120,mobileHeight)}px`:undefined,
+  } as CSSProperties;
 }
 
 function homeItemPresentation(item: HomepageItem | null) {
@@ -896,8 +920,8 @@ export default function StorefrontHomeClient({
           const reveal=animation==="FADE"?"cms-reveal cms-anim-fade":animation==="FADE_UP"?"cms-reveal cms-anim-fade-up":animation==="ZOOM_IN"?"cms-reveal cms-anim-zoom-in":"";
           const hover=settings?.hoverEffect;
           const hoverClass=hover==="LIFT"?"cms-hover-lift":hover==="ZOOM"?"cms-hover-zoom":hover==="BRIGHTEN"?"cms-hover-brighten":"";
-          return <div key={block.id} className="homepage-block" data-homepage-block={block.id} style={homeBlockMargin(settings)}>
-            <div className="homepage-block-inner" style={homeBlockBox(settings)}>{heading}<div className={`homepage-block-content ${reveal} ${hoverClass}`}>{content}</div></div>
+          return <div key={block.id} className="homepage-block" data-homepage-block={block.id} data-block-type={block.type} data-desktop-height={homeNumber(settings?.blockHeightPx,0,0,1600)>0?"custom":undefined} data-mobile-height={homeNumber(settings?.blockMobileHeightPx,0,0,1200)>0?"custom":undefined} style={homeBlockMargin(settings)}>
+            <div className="homepage-block-inner" style={homeBlockDimensions(settings)}>{heading}<div className={`homepage-block-content ${reveal} ${hoverClass}`}>{content}</div></div>
           </div>;
         })}
       </main>
