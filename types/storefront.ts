@@ -7,13 +7,17 @@ export type StorefrontVariant = {
   color: string;
   size: string;
   price: number;
+  compareAtPrice?: number;
   stock: number;
   imageUrl?: string | null;
 };
 export type StorefrontProduct = {
   id: string;
   slug: string;
+  productId?: string;
   name: string;
+  titleVi?: string;
+  titleEn?: string;
   description?: string | null;
   imageUrl?: string | null;
   category?: string | null;

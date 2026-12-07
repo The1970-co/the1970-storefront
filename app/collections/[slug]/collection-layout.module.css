@@ -67,3 +67,4 @@
     grid-template-columns: repeat(var(--collection-mobile-columns), minmax(0, 1fr));
   }
 }
+@media(max-width:800px){.page .content{padding-inline:0;padding-block:16px 40px}.page .grid{column-gap:2px;row-gap:14px}.page .title{font-size:22px;padding-inline:12px}.page .content>:global(.eyebrow){padding-inline:12px}.bannerHeading{padding-bottom:20px}}

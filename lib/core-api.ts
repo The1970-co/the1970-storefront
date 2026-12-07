@@ -19,6 +19,7 @@ function n(value: unknown) {
 function publicVariant(
   raw: AnyRecord,
   market: MarketCode,
+  strictCurrency = false,
 ): StorefrontVariant {
   const price =
     market === "VN"
@@ -27,7 +28,7 @@ function publicVariant(
           raw.priceUsd ??
             raw.usPrice ??
             raw.internationalPrice ??
-            raw.price ??
+            (strictCurrency ? 0 : raw.price) ??
             0,
         );
 
@@ -37,6 +38,7 @@ function publicVariant(
     color: String(raw.color || ""),
     size: String(raw.size || ""),
     price,
+    compareAtPrice: market === "VN" ? n(raw.compareAtPrice) : n(raw.compareAtPriceUsd),
     stock: n(raw.stock),
     imageUrl: raw.imageUrl || null,
   };
@@ -45,11 +47,15 @@ function publicVariant(
 function publicProduct(
   raw: AnyRecord,
   market: MarketCode,
+  strictCurrency = false,
 ): StorefrontProductWithCategories {
   return {
     id: String(raw.id || ""),
     slug: String(raw.slug || ""),
+    productId: String(raw.productId || raw.id || ""),
     name: String(raw.name || ""),
+    titleVi: String(raw.titleVi || ""),
+    titleEn: String(raw.titleEn || ""),
     description: raw.description || null,
     imageUrl: raw.imageUrl || null,
     spin360: raw.spin360 || null,
@@ -61,7 +67,7 @@ function publicProduct(
           .filter(Boolean)
       : [],
     variants: Array.isArray(raw.variants)
-      ? raw.variants.map((v: AnyRecord) => publicVariant(v, market))
+      ? raw.variants.map((v: AnyRecord) => publicVariant(v, market, strictCurrency))
       : [],
   };
 }
@@ -96,11 +102,12 @@ async function request<T>(path: string): Promise<T | null> {
 
 export async function getProducts(
   market: MarketCode,
+  collection = false,
 ): Promise<StorefrontProductWithCategories[]> {
-  const rows = await request<AnyRecord[]>("/storefront/products");
+  const rows = await request<AnyRecord[]>(collection ? `/storefront/products?market=${market === "VN" ? "VN" : "INTERNATIONAL"}` : "/storefront/products");
 
   return Array.isArray(rows)
-    ? rows.map((row) => publicProduct(row, market))
+    ? rows.map((row) => publicProduct(row, market, collection))
     : [];
 }
 

@@ -6,7 +6,8 @@ import { productNameForLanguage } from "@/lib/localized-product-name";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { collectionPath, siteOrigin, validSlug } from "@/lib/storefront-url";
-import ProductCard from "@/components/ProductCard";
+import CollectionProducts from "@/components/CollectionProducts";
+import { getPublicWebsiteSettings } from "@/lib/website-settings";
 import { getProducts } from "@/lib/core-api";
 import { marketFromHost } from "@/lib/market";
 import { publicSeoRequest } from "@/lib/storefront-public-seo";
@@ -42,10 +43,11 @@ export default async function Collection({
   const [h,language]=await Promise.all([headers(),storefrontLanguage()]);
   const market = marketFromHost(h.get("host") || "");
 
-  const [catalog, navigation] = await Promise.all([
-    getProducts(market.code),
+  const [catalog, navigation, websiteSettings] = await Promise.all([
+    getProducts(market.code, true),
     publicSeoRequest(`/storefront/navigation?market=${encodeURIComponent(market.code)}`)
       .catch(error => { console.error("[collections] Navigation unavailable", error); return null; }),
+    getPublicWebsiteSettings(market.code === "VN" ? "VN" : "INTERNATIONAL"),
   ]);
 
   let products = catalog;
@@ -94,11 +96,7 @@ export default async function Collection({
       ) : null}
       <div className={`wrap ${styles.content}`}>
         {layout.mediaUrl ? null : heading}
-        <div className={`grid ${styles.grid}`}>
-          {products.map(product => (
-            <ProductCard key={product.id} p={{ ...product, name: productNameForLanguage(product, language) }} market={market.code} />
-          ))}
-        </div>
+        <CollectionProducts products={products.map(product=>({...product,name:productNameForLanguage(product,language)}))} market={market.code} english={english} cartEnabled={websiteSettings.cartEnabled} layout={layout} gridClass={`grid ${styles.grid}`} saleOnly={slug==="sale"}/>
       </div>
     </main>
   );
