@@ -53,6 +53,8 @@ function publicProduct(
     id: String(raw.id || ""),
     slug: String(raw.slug || ""),
     productId: String(raw.productId || raw.id || ""),
+    colorKey: String(raw.colorKey || ""),
+    featured: raw.featured === true,
     name: String(raw.name || ""),
     titleVi: String(raw.titleVi || ""),
     titleEn: String(raw.titleEn || ""),

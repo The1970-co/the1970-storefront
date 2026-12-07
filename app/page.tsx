@@ -2,6 +2,7 @@ import { storefrontLanguage } from "@/lib/storefront-language-server";
 import { productNameForLanguage } from "@/lib/localized-product-name";
 import { publicSeoRequest } from "@/lib/storefront-public-seo";
 import { headers } from "next/headers";
+import { getPublicWebsiteSettings } from "@/lib/website-settings";
 import { getProducts } from "@/lib/core-api";
 import { marketFromHost } from "@/lib/market";
 import { getHomepageConfig } from "@/lib/homepage-api";
@@ -41,9 +42,10 @@ export default async function HomePage() {
       ? "VN"
       : detectedMarket.code;
 
-  const [raw, homepage, navigation] = await Promise.all([
-    getProducts(catalogMarket),
+  const [raw, homepage, websiteSettings, navigation] = await Promise.all([
+    getProducts(catalogMarket,true),
     getHomepageConfig(homepageMarket),
+    getPublicWebsiteSettings(homepageMarket),
     publicSeoRequest(`/storefront/navigation?market=${encodeURIComponent(homepageMarket)}`).catch(() => null),
   ]);
 
@@ -69,6 +71,7 @@ export default async function HomePage() {
         ?.color || "";
 
     return {
+      ...p,
       id: p.id,
       slug: p.slug,
       name: productNameForLanguage(p,language),
@@ -87,6 +90,8 @@ export default async function HomePage() {
   return (
     <StorefrontHomeClient
       products={products}
+      market={catalogMarket}
+      cartEnabled={websiteSettings.cartEnabled}
       homepage={homepage}
       navigation={navigation}
       language={language}

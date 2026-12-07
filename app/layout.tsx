@@ -1,3 +1,4 @@
+import FontLoader from "@/lib/FontLoader";
 import type { Metadata } from "next";
 import { storefrontLanguage } from "@/lib/storefront-language-server";
 import SiteHeader from "@/components/SiteHeader";
@@ -27,7 +28,7 @@ export default async function RootLayout({
   const bottom=normalizeDetailConfig(raw?.productDetailConfig??raw?.publishedConfig?.productDetailConfig).bottom;
   return (
     <html lang={language}>
-      <body>
+      <body><FontLoader/>
         <SiteHeader language={language} />
         {children}
         <SiteFooter language={language} publishedBottom={bottom}/>

@@ -3,3 +3,5 @@
 .rl-quick-dialog{inset:0}.rl-card .rl-card-actions>button:focus-visible{outline-offset:2px}
 
 .rl-card .rl-card-actions>button,.rl-add-bag{font-family:var(--rl-action-font,Arial,sans-serif);font-size:var(--rl-action-size,11px)}.rl-quick-info h2{font-size:var(--rl-quick-title,18px)}
+
+.the1970-products-grid .rl-card .collection-product-photo{aspect-ratio:4/5;overflow:hidden}.the1970-products-grid .rl-card .collection-product-photo img{display:block;width:100%;height:100%;object-fit:cover}.the1970-products-grid .rl-card .rl-card-info{padding-inline:0}

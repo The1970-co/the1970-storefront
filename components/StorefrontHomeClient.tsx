@@ -1,5 +1,6 @@
 "use client";
 
+import {fontFamily} from "@/lib/font-library";
 import Link from "next/link";
 import "./homepage-blocks.css";
 import "./homepage-typography.css";
@@ -9,7 +10,10 @@ import { homepageEnglish } from "@/lib/homepage-language";
 import type { StorefrontLanguage } from "@/lib/storefront-language";
 import HeroRightPanel from "@/components/HeroRightPanel";
 import { normalizeHeroPanel, type HeroPanelConfig, type HeroTypography } from "@/lib/hero-panel";
-import ProductSpin360, {hasSpin360, type Spin360} from "@/components/ProductSpin360";
+import type {Spin360} from "@/components/ProductSpin360";
+import ProductCard from "@/components/ProductCard";
+import type {StorefrontProduct,MarketCode} from "@/types/storefront";
+import {normalizeCollectionLayout} from "@/lib/collection-layout";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { HomepageConfig, HomepageItem } from "@/lib/homepage-api";
 
@@ -32,7 +36,7 @@ function heroVideoConfig(item: HomepageItem) {
     volume: typeof v.videoVolume === "number" && Number.isFinite(v.videoVolume) ? Math.max(1,Math.min(100,v.videoVolume)) : 100};
 }
 
-export type HomeProduct = {
+export type HomeProduct = StorefrontProduct & {
   id: string;
   slug: string;
   name: string;
@@ -331,14 +335,16 @@ export default function StorefrontHomeClient({
   homepage,
   navigation,
   language="vi",
+  market="VN", cartEnabled=false,
 }: {
+  market?:MarketCode; cartEnabled?:boolean;
   language?: StorefrontLanguage;
   products: HomeProduct[];
   homepage: HomepageConfig | null;
   navigation?: unknown;
 }) {
   const t=(vi:string,en:string)=>language==="en"?en:vi;
-  const [quick, setQuick] = useState<HomeProduct | null>(null);
+  const cardLayout=normalizeCollectionLayout((navigation as any)?.settings?.collectionLayouts?.all);
   const navSettings = (navigation as {settings?: {heroPanel?:unknown;siteBackgroundColor?:string}} | null)?.settings;
   const [heroPreview,setHeroPreview] = useState<{panel:HeroPanelConfig;theme:string}|null>(null);
   useEffect(()=>{
@@ -405,16 +411,6 @@ export default function StorefrontHomeClient({
     return () => {
       window.removeEventListener("message", onMessage);
     };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setQuick(null);
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   const currentHomepage = previewHomepage || homepage;
@@ -817,89 +813,7 @@ export default function StorefrontHomeClient({
             ) : null}
 
             <div className="the1970-products-grid">
-              {products.slice(0, productLimit).map((p) => (
-                <article
-                  className={`product-card${
-                    p.inStock ? "" : " the1970-home-product-disabled"
-                  }`}
-                  key={p.id}
-                >
-                  <div className="product-thumb">
-                    <Link
-                      className="the1970-home-product-link"
-                      href={`/products/${p.slug}`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        className="img-main"
-                        src={p.imageUrl || "/placeholder.svg"}
-                        alt={p.name}
-                      />
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        className="img-hover"
-                        src={p.imageUrl || "/placeholder.svg"}
-                        alt=""
-                      />
-                      <div className="product-badge">
-                        {p.inStock ? "New" : "Sold Out"}
-                      </div>
-                    </Link>
-
-                    <div className={`product-actions${hasSpin360(p.spin360) ? " has-spin360" : ""}`}>
-                      <button
-                        type="button"
-                        className="btn-quickview"
-                        onClick={() => setQuick(p)}
-                      >
-                        Quick View
-                      </button>
-
-                      {p.inStock ? (
-                        <Link
-                          className="btn-buy"
-                          href={`/products/${p.slug}`}
-                        >
-                          {t("Chọn size","Choose size")}
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-buy"
-                          disabled
-                        >
-                          {t("Hết hàng","Sold out")}
-                        </button>
-                      )}
-                      <ProductSpin360 spin={p.spin360} name={p.name} compact />
-                    </div>
-                  </div>
-
-                  <Link
-                    className="the1970-home-product-link"
-                    href={`/products/${p.slug}`}
-                  >
-                    <div className="product-info">
-                      <h3>{p.name}</h3>
-
-                      {p.color || p.category ? (
-                        <p>{language==="en"?homepageEnglish(p.color||p.category||""):p.color||p.category}</p>
-                      ) : null}
-
-                      <div className="product-bottom">
-                        <span className="product-price">
-                          {formatPrice(p.price)}
-                        </span>
-                        <span className="product-more">View</span>
-                      </div>
-
-                      <div className="the1970-home-product-stock">
-                        {p.inStock ? t("Còn hàng","In stock") : t("Hết hàng","Sold out")}
-                      </div>
-                    </div>
-                  </Link>
-                </article>
-              ))}
+              {Array.from(new Map(products.filter(p=>!block.settings?.onlyFeatured||p.featured).map(p=>[p.productId||p.id,p])).values()).slice(0,productLimit).map(p=><ProductCard key={p.productId||p.id} p={p} siblings={products.filter(x=>(x.productId||x.id)===(p.productId||p.id))} market={market} english={language==="en"} layout={cardLayout} cartEnabled={cartEnabled}/>)}
             </div>
           </section>
         ) : null;
@@ -926,39 +840,6 @@ export default function StorefrontHomeClient({
         })}
       </main>
 
-      <div className={`quickview-modal${quick ? " open" : ""}`} aria-hidden={!quick}>
-        <button className="quickview-backdrop" type="button" aria-label={t("Đóng","Close")} onClick={() => setQuick(null)} />
-        {quick ? (
-          <div className="quickview-panel">
-            <button className="quickview-close" type="button" onClick={() => setQuick(null)}>×</button>
-            <div className="quickview-grid">
-              <div className="quickview-media">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={quick.imageUrl || "/placeholder.svg"} alt={quick.name} />
-              </div>
-              <div className="quickview-info">
-                <div className="quickview-kicker">THE 1970</div>
-                <h2>{quick.name}</h2>
-                <div className="quickview-color">{language==="en"?homepageEnglish(quick.color||quick.category||""):quick.color||quick.category||""}</div>
-                <div className="quickview-price">{formatPrice(quick.price)}</div>
-                <p className="quickview-desc">{quick.description || ""}</p>
-                <div className="quickview-actions">
-                  {quick.inStock ? (
-                    <Link className="quickview-addcart" href={`/products/${quick.slug}`}>
-                      {t("Chọn màu / size","Choose color / size")}
-                    </Link>
-                  ) : (
-                    <button className="quickview-addcart" type="button" disabled>
-                      {t("Hết hàng","Sold out")}
-                    </button>
-                  )}
-                  <Link className="quickview-link" href={`/products/${quick.slug}`}>{t("Xem chi tiết","View details")}</Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </div>
 
     </>
   );
@@ -1377,6 +1258,7 @@ function HeroVideoMedia({item,theme}:{item:HomepageItem;theme:string}) {
 
 
 function homeFont(value:unknown):string|undefined {
+  if(typeof value==="string"&&value.startsWith("GF:"))return fontFamily(value);
   switch(value){case "SERIF":return 'Georgia, "Times New Roman", serif';case "SANS":return 'Arial, sans-serif';case "TIMES":return '"Times New Roman", Times, serif';case "BASKERVILLE":return 'Baskerville, Georgia, serif';case "SYSTEM":return '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';case "VERDANA":return 'Verdana, sans-serif';default:return undefined;}
 }
 function homeTextColor(value:unknown){return typeof value==="string"&&/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim())?value.trim():undefined;}

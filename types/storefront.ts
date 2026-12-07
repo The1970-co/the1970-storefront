@@ -15,6 +15,8 @@ export type StorefrontProduct = {
   id: string;
   slug: string;
   productId?: string;
+  colorKey?: string;
+  featured?: boolean;
   name: string;
   titleVi?: string;
   titleEn?: string;

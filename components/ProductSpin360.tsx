@@ -22,7 +22,7 @@ export default function ProductSpin360({spin, name, compact = false, label, clas
   return <>
     <button type="button" className={`t1970-spin-trigger ${compact ? "t1970-spin-compact" : ""} ${className}`} aria-label={label || `Xem 360° ${name}`} title={label || "Xem 360°"} onClick={e=>{e.preventDefault();e.stopPropagation();setOpen(true);}}
       style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:4,width:compact?42:undefined,height:compact?42:undefined,minHeight:36,padding:compact?0:"0 12px",borderRadius:compact?"50%":undefined,background:"rgba(255,255,255,.94)",color:"#1f1d1a",border:compact?0:"1px solid rgba(31,29,26,.13)",fontFamily:"Arial,sans-serif",fontSize:compact?11:12,cursor:"pointer",whiteSpace:"nowrap",lineHeight:1}}>
-      <svg width={compact?23:17} height={compact?23:17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M20 8a9 9 0 1 0 1 8M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round"/><path d="M4 16l-1 5 5-1" strokeLinecap="round" strokeLinejoin="round"/></svg>{!compact && (label || "Xem 360°")}
+      <svg width={compact?30:17} height={compact?30:17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M20 8a9 9 0 0 0-16 0M20 3v5h-5M4 16a9 9 0 0 0 16 0M4 21v-5h5" strokeLinecap="round" strokeLinejoin="round"/><text x="12" y="14" textAnchor="middle" fontSize="7" fontWeight="600" fill="currentColor" stroke="none">360°</text></svg>{!compact && (label || "Xem 360°")}
     </button>
     {open && typeof document !== "undefined" ? createPortal(<SpinDialog spin={spin} name={name} onClose={()=>setOpen(false)}/>,document.body):null}
   </>;
