@@ -751,3 +751,6 @@
     max-height: min(620px, max(0px, calc(100dvh - var(--stacked-sticky-header-height, 180px))));
   }
 }
+
+@media(min-width:768px){.site-shell-header.is-stacked .site-header-row{padding-top:var(--brand-top-gap,0px)}}
+@media(max-width:767px){.site-shell-header .site-header-row{margin-top:var(--brand-mobile-top-gap,0px)}}

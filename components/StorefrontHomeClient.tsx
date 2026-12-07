@@ -5,6 +5,7 @@ import Link from "next/link";
 import "./homepage-blocks.css";
 import "./homepage-typography.css";
 import "./homepage-sizing.css";
+import "./homepage-flex-layout.css";
 import "./hero-video-mobile.css";
 import { homepageEnglish } from "@/lib/homepage-language";
 import type { StorefrontLanguage } from "@/lib/storefront-language";
@@ -442,6 +443,7 @@ export default function StorefrontHomeClient({
 
   function renderBlock(block: HomepageConfig["blocks"][number]) {
     const blockItems=block.items??[];
+    if(block.settings?.flexLayout===true&&block.type!=="PRODUCT_GRID")return <FlexibleMediaGrid block={block} language={language} theme={panelTheme}/>;
     switch(block.type){
       case "FULL_BLEED_HERO": {
         const fullBleedItem=blockItems.find(isVisibleHomeItem);
@@ -1294,4 +1296,12 @@ function copyStyle(item:HomepageItem|null|undefined,role:"title"|"subtitle"|"bod
   const raw=s[`${role}FontSizePx`];if(raw!=null&&raw!==""&&Number.isFinite(Number(raw)))result.fontSize=`min(${homeNumber(raw,20,8,120)}px, ${role==="title"?"var(--mobile-cms-title-limit,120px)":role==="subtitle"?"var(--mobile-cms-subtitle-limit,40px)":"var(--mobile-cms-body-limit,60px)"})`;
   if(role==="title"){if(s.titleFontWeight!=null)result.fontWeight=homeNumber(s.titleFontWeight,400,100,900);if(s.titleLineHeight!=null)result.lineHeight=homeNumber(s.titleLineHeight,1.08,.8,2);if(s.titleLetterSpacingPx!=null)result.letterSpacing=homeNumber(s.titleLetterSpacingPx,0,-2,12);}
   return result;
+}
+
+function FlexibleMediaGrid({block,language,theme}:{block:HomepageConfig["blocks"][number];language:StorefrontLanguage;theme:string}){
+ const s=block.settings||{};const cols=Math.round(homeNumber(s.flexColumns,2,1,6)),mcols=Math.round(homeNumber(s.flexMobileColumns,1,1,4));const items=(block.items||[]).filter(isVisibleHomeItem);
+ const local=(vi:string,en:string)=>language==="en"?homepageEnglish(vi||"",en):vi||en||"";
+ return <section className="home-flex-grid" style={{"--flex-cols":cols,"--flex-mcols":mcols,"--flex-gap":`${homeNumber(s.flexGap,12,0,200)}px`,"--flex-row-gap":`${homeNumber(s.flexRowGap,12,0,200)}px`,"--flex-mgap":`${homeNumber(s.flexMobileGap,8,0,200)}px`,"--flex-mrow-gap":`${homeNumber(s.flexMobileRowGap,8,0,200)}px`} as CSSProperties}>{items.map(item=>{const st=item.style||{},presentation=homeItemPresentation(item);const span=Math.round(homeNumber(st.flexSpan,1,1,cols)),mspan=Math.round(homeNumber(st.flexMobileSpan,1,1,mcols));const ratio=(v:unknown)=>typeof v==="string"&&/^\d{1,2}:\d{1,2}$/.test(v)?v.replace(":","/"):"4/5";const link=typeof item.link==="string"&&/^(https?:\/\/|\/(?!\/)|#)/i.test(item.link)?item.link:"";const cta=local(item.ctaVi,item.ctaEn);const isVideo=item.mediaType==="video";const image=firstImage(item);const textStyle=(role:"title"|"subtitle"|"body"|"cta")=>({...copyStyle(item,role),fontSize:"var(--flex-desktop-size)","--flex-desktop-size":`${homeNumber(st[role+"FontSizePx"],role==="title"?32:14,8,120)}px`,"--flex-mobile-size":`${homeNumber(st[role+"MobileSizePx"],role==="title"?24:14,8,100)}px`} as CSSProperties);
+ return <article key={item.id} data-homepage-item={item.id} className={`home-flex-item ${presentation.className}`} style={{...presentation.style,gridColumn:undefined,"--flex-span":span,"--flex-mspan":mspan,"--flex-start":st.flexNewRow===true?1:"auto","--flex-mstart":st.flexMobileNewRow===true?1:"auto","--flex-ratio":ratio(st.flexRatio),"--flex-mratio":ratio(st.flexMobileRatio||st.flexRatio),"--flex-height":homeNumber(st.flexHeight,0,0,1600)?`${homeNumber(st.flexHeight,0,0,1600)}px`:"auto","--flex-mheight":homeNumber(st.flexMobileHeight,0,0,1200)?`${homeNumber(st.flexMobileHeight,0,0,1200)}px`:"auto","--flex-inset":`${homeNumber(st.flexInset,0,0,100)}px`,"--flex-shade":homeNumber(st.flexOverlay,24,0,85)/100} as CSSProperties}><div className="home-flex-media">{isVideo?<HeroVideoMedia item={item} theme={theme}/>:image?<HeroSlider item={item} fallbackImage={image}/>:null}<div className="home-flex-shade"/><div className="home-flex-copy" style={{justifyContent:st.textPositionY==="TOP"?"flex-start":st.textPositionY==="CENTER"?"center":"flex-end",textAlign:st.textAlign==="LEFT"?"left":st.textAlign==="RIGHT"?"right":"center",padding:`${homeNumber(st.textInsetYPx,20,0,240)}px ${homeNumber(st.textInsetXPx,20,0,240)}px`,alignItems:st.textAlign==="LEFT"?"flex-start":st.textAlign==="RIGHT"?"flex-end":"center"}}>{local(item.subtitleVi,item.subtitleEn)&&<span className="cms-copy-subtitle" style={textStyle("subtitle")}>{local(item.subtitleVi,item.subtitleEn)}</span>}{local(item.titleVi,item.titleEn)&&<h2 className="cms-copy-title" style={textStyle("title")}>{local(item.titleVi,item.titleEn)}</h2>}{local(item.bodyVi,item.bodyEn)&&<p className="cms-copy-body" style={textStyle("body")}>{local(item.bodyVi,item.bodyEn)}</p>}{cta&&(link?<Link className="home-flex-cta cms-copy-cta" href={link} style={textStyle("cta")}>{cta}</Link>:<span className="home-flex-cta cms-copy-cta" style={textStyle("cta")}>{cta}</span>)}</div>{link&&!cta&&!isVideo&&item.images.length<=1&&<Link className="home-flex-hit" aria-label={local(item.titleVi,item.titleEn)||"Xem thêm"} href={link}/>}</div></article>;
+ })}</section>;
 }

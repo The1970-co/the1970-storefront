@@ -48,6 +48,8 @@ type NavigationSettings = {
   headerLogoAlign: "LEFT" | "CENTER" | "RIGHT";
   headerLayout: "INLINE" | "STACKED";
   headerBrandHeight: number;
+  headerBrandTop: number;
+  headerBrandMobileTop: number;
   headerMenuHeight: number;
   headerRowGap: number;
   headerMaxWidth: number;
@@ -91,6 +93,8 @@ const DEFAULT_NAV_SETTINGS: NavigationSettings = {
   headerLogoAlign: "LEFT",
   headerLayout: "INLINE",
   headerBrandHeight: 100,
+  headerBrandTop: 0,
+  headerBrandMobileTop: 0,
   headerMenuHeight: 48,
   headerRowGap: 8,
   headerMaxWidth: 1540,
@@ -298,6 +302,8 @@ function normalizeNavigation(raw: any): NavigationConfig {
       ).trim() || DEFAULT_NAV_SETTINGS.announcementTextVi,
     announcementLink: String(rawSettings.announcementLink || "").trim(),
       headerLayout: rawSettings.headerLayout === "STACKED" ? "STACKED" : "INLINE",
+      headerBrandTop: clampNumber(rawSettings.headerBrandTop??0,0,150,0),
+      headerBrandMobileTop: clampNumber(rawSettings.headerBrandMobileTop??0,0,100,0),
       headerBrandHeight: clampNumber(rawSettings.headerBrandHeight ?? DEFAULT_NAV_SETTINGS.headerBrandHeight, 64, 200, DEFAULT_NAV_SETTINGS.headerBrandHeight),
       headerMenuHeight: clampNumber(rawSettings.headerMenuHeight ?? DEFAULT_NAV_SETTINGS.headerMenuHeight, 32, 100, DEFAULT_NAV_SETTINGS.headerMenuHeight),
       headerRowGap: clampNumber(rawSettings.headerRowGap ?? DEFAULT_NAV_SETTINGS.headerRowGap, 0, 48, DEFAULT_NAV_SETTINGS.headerRowGap),
@@ -653,6 +659,8 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
     };
   }, [stacked, navigation.settings.headerSticky]);
   const headerStyle = {
+    "--brand-top-gap": `${navigation.settings.headerBrandTop}px`,
+    "--brand-mobile-top-gap": `${navigation.settings.headerBrandMobileTop}px`,
     "--brand-row-height": `${navigation.settings.headerBrandHeight}px`,
     "--nav-row-height": `${navigation.settings.headerMenuHeight}px`,
     "--header-row-gap": `${navigation.settings.headerRowGap}px`,

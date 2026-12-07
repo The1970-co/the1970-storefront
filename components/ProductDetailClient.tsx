@@ -12,9 +12,8 @@ import ProductImageZoomTarget from "./ProductImageZoomTarget";
 import { optimizedImage, imageSrcSet } from "./pdp-gallery-image";
 import {sizeValue,displayMeasurement,detailCopyStyle,detailLines,detailSectionTitle,type DetailLanguage,DETAIL_FONTS,introductionFromLegacy,type ProductDetailInfo} from "@/lib/size-guide";
 import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNode } from "react";
-import FooterNewsletter from "./FooterNewsletter";
 import { catalogEnglish } from "@/lib/catalog-language";
-import { DEFAULT_DETAIL_OPTIONS, DEFAULT_PRODUCT_BOTTOM, footerLinks, normalizeProductBottom, normalizeDetailConfig, type ProductDetailBottom, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
+import { DEFAULT_DETAIL_OPTIONS, DEFAULT_PRODUCT_BOTTOM, normalizeProductBottom, normalizeDetailConfig, type ProductDetailBottom, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
 
 type Variant = {
   id: string;
@@ -590,25 +589,6 @@ export default function ProductDetailClient({
               : <img style={{height:bottom.mediaHeight||undefined,maxHeight:bottom.mediaHeight?"none":undefined,objectFit:"cover",objectPosition:`${bottom.mediaPositionX}% ${bottom.mediaPositionY}%`}} src={bottom.mediaUrl} alt={bottom.mediaAlt} loading="lazy" decoding="async"/>}
           </section>}
           {bottom.recentEnabled && <ProductRail title={t("Đã xem gần đây","Recently viewed")} language={language} columns={bottom.columns} items={recent}/>}
-          <footer className="pdp-detailed-footer" style={{color:bottom.footerTextColor,backgroundImage:bottom.footerBackgroundUrl?`url(${JSON.stringify(bottom.footerBackgroundUrl)})`:undefined,backgroundSize:"cover",backgroundPosition:`${bottom.footerBackgroundX}% ${bottom.footerBackgroundY}%`,fontFamily:bottom.footerFont,"--footer-font-size":`${bottom.footerFontSize}px`,"--footer-title-size":`${bottom.footerTitleSize}px`} as CSSProperties}>
-            <div className="pdp-footer-columns">
-              {bottom.footerColumns.map((column,index)=><section key={index}>
-                <h2>{t(column.titleVi,column.titleEn||column.titleVi)}</h2>
-                {footerLinks(column.links).map((link,index)=>link.href?<a key={index} href={link.href}
-                  onClick={()=>{if(link.href==="#pdp-shipping"){const node=document.getElementById("pdp-shipping");if(node instanceof HTMLDetailsElement)node.open=true;}}}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
-              </section>)}
-              <section>{bottom.newsletterEnabled?<FooterNewsletter language={language}/>:<h2>THE 1970</h2>}<p>{t(bottom.footerNoteVi,bottom.footerNoteEn)}</p>
-                {bottom.contactUrl&&<a className="pdp-footer-contact" href={bottom.contactUrl}>{t("Liên hệ với chúng tôi","Contact us")} →</a>}
-              </section>
-            </div>
-            {bottom.socialLinks&&<nav className="pdp-footer-social" aria-label={t("Mạng xã hội","Social media")}>
-              {footerLinks(bottom.socialLinks).map((link,index)=>link.href?<a key={index} href={link.href}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
-            </nav>}
-            <div className="pdp-footer-legal">
-              {footerLinks(bottom.legalLinks).map((link,index)=>link.href?<a key={index} href={link.href}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
-              <p>{bottom.copyright}</p>
-            </div>
-          </footer>
         </div>
         {sticky&&stickyVisible&&!drawer&&!cartOpen?<div className="pdp-rl-sticky"><button type="button" disabled={!productHasStock} onClick={stickyAdd}>{productHasStock?t("THÊM VÀO GIỎ","ADD TO BAG"):t("HẾT HÀNG","OUT OF STOCK")}</button></div>:null}
       </main>
