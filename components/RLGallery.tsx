@@ -36,6 +36,6 @@ export default function RLGallery({images,name,desktop,thumbnails,mobile,counter
    {images.map((img,i)=><div key={i} className="pdp-rl-slide" style={{position:"relative"}}>{photo(img,i,"mobile")}{zoomButton(i)}</div>)}
  </div>
  {counter&&<span className="pdp-rl-counter" aria-live="polite">{current+1} | {images.length}</span>}
- <div className="pdp-rl-spin"><ProductSpin360 spin={spin} name={name} label={t("Xem sản phẩm 360°","View product in 360°")}/></div></div>
+ <div className="pdp-rl-spin"><ProductSpin360 spin={spin} name={name} compact label={t("Xem sản phẩm 360°","View product in 360°")}/></div></div>
  </section>;
 }

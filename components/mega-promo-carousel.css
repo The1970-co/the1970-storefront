@@ -3,3 +3,8 @@
 .mpromo-arrows{justify-content:center}.mpromo-arrows button:first-child,.mpromo-arrows button:last-child{position:absolute;top:42%;z-index:6;box-shadow:0 1px 5px #0002}.mpromo-arrows button:first-child{left:6px}.mpromo-arrows button:last-child{right:6px}.mpromo-arrows button:disabled{opacity:.25}.mpromo-card:focus-within{outline:1px solid currentColor;outline-offset:-1px}
 
 @media(max-width:900px){.site-mega-inner:has(.mpromo-carousel){display:flex;flex-direction:column;gap:14px}.site-mega-inner>.mpromo-carousel{order:-1;width:100%;margin:0}.site-mega-inner>.site-mega-copy{width:100%}.mpromo-grid{touch-action:pan-y;user-select:none}}
+
+/* Native horizontal scrolling: touch follows finger, then snaps naturally. */
+.mpromo-grid.mpromo-native-rail{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--mp-columns) - 1)*var(--mp-gap))/var(--mp-columns));--mp-gap:12px;gap:var(--mp-gap);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch;min-width:0;width:100%;}
+.mpromo-native-rail::-webkit-scrollbar{display:none}.mpromo-native-rail>.mpromo-card{scroll-snap-align:start;min-width:0}.mpromo-native-rail img{-webkit-user-drag:none;user-select:none}
+@media(max-width:900px){.mpromo-grid.mpromo-native-rail{--mp-gap:8px;touch-action:pan-x pan-y}}
