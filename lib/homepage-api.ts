@@ -45,6 +45,8 @@ export type HomepageBlock = {
 export type HomepageConfig = {
   version: number;
   blocks: HomepageBlock[];
+  pageTitle?:string;
+  campaign?:Record<string,any>;
 };
 
 const PROD_CORE =
@@ -84,3 +86,5 @@ export async function getHomepageConfig(
     return null;
   }
 }
+
+export async function getLandingConfig(slug:string):Promise<HomepageConfig|null>{const res=await fetch(`${base()}/storefront/homepage/landing/${encodeURIComponent(slug)}`,{cache:"no-store"});if(res.status===404)return null;if(!res.ok)throw new Error(`Landing API ${res.status}`);return await res.json() as HomepageConfig;}

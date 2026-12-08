@@ -1,11 +1,13 @@
 "use client";
 
+import {CampaignPage,CampaignText,CampaignMarquee} from "./CampaignModules";
 import {fontFamily} from "@/lib/font-library";
 import Link from "next/link";
 import "./homepage-blocks.css";
 import "./homepage-typography.css";
 import "./homepage-sizing.css";
 import "./homepage-flex-layout.css";
+import "./homepage-flex-placement.css";
 import "./hero-video-mobile.css";
 import { homepageEnglish } from "@/lib/homepage-language";
 import type { StorefrontLanguage } from "@/lib/storefront-language";
@@ -335,6 +337,7 @@ export default function StorefrontHomeClient({
   products,
   homepage,
   navigation,
+  landing=false,
   language="vi",
   market="VN", cartEnabled=false,
 }: {
@@ -343,6 +346,7 @@ export default function StorefrontHomeClient({
   products: HomeProduct[];
   homepage: HomepageConfig | null;
   navigation?: unknown;
+  landing?:boolean;
 }) {
   const t=(vi:string,en:string)=>language==="en"?en:vi;
   const cardLayout=normalizeCollectionLayout((navigation as any)?.settings?.collectionLayouts?.all);
@@ -390,7 +394,7 @@ export default function StorefrontHomeClient({
 
     function onMessage(event: MessageEvent) {
       const data = event.data;
-      if (!data || typeof data !== "object") return;
+      if (event.source!==window.parent || !["https://operations.the1970.co", ...(location.hostname==="localhost"||location.hostname==="127.0.0.1"?["http://localhost:3000","http://127.0.0.1:3000"]:[])].includes(event.origin) || !data || typeof data !== "object") return;
 
       if (
         data.type === "THE1970_HOMEPAGE_PREVIEW_CONFIG" &&
@@ -437,12 +441,14 @@ export default function StorefrontHomeClient({
   } : currentHomepage;
 
   const visibleBlocks=(effectiveHomepage?.blocks??[]).filter(block=>block.enabled!==false);
-  const panelBlock=visibleBlocks.find(block=>block.type==="FULL_BLEED_HERO" && block.items?.some(isVisibleHomeItem));
+  const panelBlock=!landing&&visibleBlocks.find(block=>block.type==="FULL_BLEED_HERO" && block.items?.some(isVisibleHomeItem));
   const referenceCard=visibleBlocks.find(block=>block.type==="HERO_SPLIT")?.items?.slice(2,6).find(item=>isVisibleHomeItem(item)&&Boolean(item.titleVi?.trim()));
   const editorialTypography=referenceCard ? editorialHeroTypography(referenceCard) : undefined;
 
   function renderBlock(block: HomepageConfig["blocks"][number]) {
     const blockItems=block.items??[];
+    if(block.type==="PRODUCT_GRID"&&block.settings?.productMarquee)return <CampaignMarquee products={products} settings={block.settings} english={language==="en"} market={market}/>;
+    if(block.settings?.textOnly&&block.type!=="PRODUCT_GRID")return <CampaignText settings={block.settings} english={language==="en"}/>;
     if(block.settings?.flexLayout===true&&block.type!=="PRODUCT_GRID")return <FlexibleMediaGrid block={block} language={language} theme={panelTheme}/>;
     switch(block.type){
       case "FULL_BLEED_HERO": {
@@ -827,7 +833,7 @@ export default function StorefrontHomeClient({
   return (
     <>
       <main className="homepage-block-stack">
-        {visibleBlocks.map(block=>{
+        <CampaignPage blocks={visibleBlocks} config={effectiveHomepage?.campaign||{}} english={language==="en"} render={block=>{
           const content=renderBlock(block);
           const settings=block.settings;
           const heading=<BlockHeading settings={settings} language={language}/>;
@@ -839,7 +845,7 @@ export default function StorefrontHomeClient({
           return <div key={block.id} className="homepage-block" data-homepage-block={block.id} data-block-type={block.type} data-desktop-height={homeNumber(settings?.blockHeightPx,0,0,1600)>0?"custom":undefined} data-mobile-height={homeNumber(settings?.blockMobileHeightPx,0,0,1200)>0?"custom":undefined} style={homeBlockMargin(settings)}>
             <div className="homepage-block-inner" style={homeBlockDimensions(settings)}>{heading}<div className={`homepage-block-content ${reveal} ${hoverClass}`}>{content}</div></div>
           </div>;
-        })}
+        }}/>
       </main>
 
 
@@ -1301,7 +1307,7 @@ function copyStyle(item:HomepageItem|null|undefined,role:"title"|"subtitle"|"bod
 function FlexibleMediaGrid({block,language,theme}:{block:HomepageConfig["blocks"][number];language:StorefrontLanguage;theme:string}){
  const s=block.settings||{};const cols=Math.round(homeNumber(s.flexColumns,2,1,6)),mcols=Math.round(homeNumber(s.flexMobileColumns,1,1,4));const items=(block.items||[]).filter(isVisibleHomeItem);
  const local=(vi:string,en:string)=>language==="en"?homepageEnglish(vi||"",en):vi||en||"";
- return <section className="home-flex-grid" style={{"--flex-cols":cols,"--flex-mcols":mcols,"--flex-gap":`${homeNumber(s.flexGap,12,0,200)}px`,"--flex-row-gap":`${homeNumber(s.flexRowGap,12,0,200)}px`,"--flex-mgap":`${homeNumber(s.flexMobileGap,8,0,200)}px`,"--flex-mrow-gap":`${homeNumber(s.flexMobileRowGap,8,0,200)}px`} as CSSProperties}>{items.map(item=>{const st=item.style||{},presentation=homeItemPresentation(item);const span=Math.round(homeNumber(st.flexSpan,1,1,cols)),mspan=Math.round(homeNumber(st.flexMobileSpan,1,1,mcols));const ratio=(v:unknown)=>typeof v==="string"&&/^\d{1,2}:\d{1,2}$/.test(v)?v.replace(":","/"):"4/5";const link=typeof item.link==="string"&&/^(https?:\/\/|\/(?!\/)|#)/i.test(item.link)?item.link:"";const cta=local(item.ctaVi,item.ctaEn);const isVideo=item.mediaType==="video";const image=firstImage(item);const textStyle=(role:"title"|"subtitle"|"body"|"cta")=>({...copyStyle(item,role),fontSize:"var(--flex-desktop-size)","--flex-desktop-size":`${homeNumber(st[role+"FontSizePx"],role==="title"?32:14,8,120)}px`,"--flex-mobile-size":`${homeNumber(st[role+"MobileSizePx"],role==="title"?24:14,8,100)}px`} as CSSProperties);
- return <article key={item.id} data-homepage-item={item.id} className={`home-flex-item ${presentation.className}`} style={{...presentation.style,gridColumn:undefined,"--flex-span":span,"--flex-mspan":mspan,"--flex-start":st.flexNewRow===true?1:"auto","--flex-mstart":st.flexMobileNewRow===true?1:"auto","--flex-ratio":ratio(st.flexRatio),"--flex-mratio":ratio(st.flexMobileRatio||st.flexRatio),"--flex-height":homeNumber(st.flexHeight,0,0,1600)?`${homeNumber(st.flexHeight,0,0,1600)}px`:"auto","--flex-mheight":homeNumber(st.flexMobileHeight,0,0,1200)?`${homeNumber(st.flexMobileHeight,0,0,1200)}px`:"auto","--flex-inset":`${homeNumber(st.flexInset,0,0,100)}px`,"--flex-shade":homeNumber(st.flexOverlay,24,0,85)/100} as CSSProperties}><div className="home-flex-media">{isVideo?<HeroVideoMedia item={item} theme={theme}/>:image?<HeroSlider item={item} fallbackImage={image}/>:null}<div className="home-flex-shade"/><div className="home-flex-copy" style={{justifyContent:st.textPositionY==="TOP"?"flex-start":st.textPositionY==="CENTER"?"center":"flex-end",textAlign:st.textAlign==="LEFT"?"left":st.textAlign==="RIGHT"?"right":"center",padding:`${homeNumber(st.textInsetYPx,20,0,240)}px ${homeNumber(st.textInsetXPx,20,0,240)}px`,alignItems:st.textAlign==="LEFT"?"flex-start":st.textAlign==="RIGHT"?"flex-end":"center"}}>{local(item.subtitleVi,item.subtitleEn)&&<span className="cms-copy-subtitle" style={textStyle("subtitle")}>{local(item.subtitleVi,item.subtitleEn)}</span>}{local(item.titleVi,item.titleEn)&&<h2 className="cms-copy-title" style={textStyle("title")}>{local(item.titleVi,item.titleEn)}</h2>}{local(item.bodyVi,item.bodyEn)&&<p className="cms-copy-body" style={textStyle("body")}>{local(item.bodyVi,item.bodyEn)}</p>}{cta&&(link?<Link className="home-flex-cta cms-copy-cta" href={link} style={textStyle("cta")}>{cta}</Link>:<span className="home-flex-cta cms-copy-cta" style={textStyle("cta")}>{cta}</span>)}</div>{link&&!cta&&!isVideo&&item.images.length<=1&&<Link className="home-flex-hit" aria-label={local(item.titleVi,item.titleEn)||"Xem thêm"} href={link}/>}</div></article>;
+ return <section className={`home-flex-grid${s.mediaCarousel?" campaign-carousel":""}`} style={{"--campaign-carousel-width":`${homeNumber(s.carouselWidth,32,20,100)}%`,"--campaign-carousel-mobile":`${homeNumber(s.carouselMobileWidth,65,20,100)}%`,"--flex-cols":cols,"--flex-mcols":mcols,"--flex-gap":`${homeNumber(s.flexGap,12,0,200)}px`,"--flex-row-gap":`${homeNumber(s.flexRowGap,12,0,200)}px`,"--flex-mgap":`${homeNumber(s.flexMobileGap,8,0,200)}px`,"--flex-mrow-gap":`${homeNumber(s.flexMobileRowGap,8,0,200)}px`} as CSSProperties}>{items.map(item=>{const st=item.style||{},presentation=homeItemPresentation(item);const span=Math.round(homeNumber(st.flexSpan,1,1,cols)),mspan=Math.round(homeNumber(st.flexMobileSpan,1,1,mcols));const ratio=(v:unknown)=>typeof v==="string"&&/^\d{1,2}:\d{1,2}$/.test(v)?v.replace(":","/"):"4/5";const link=typeof item.link==="string"&&/^(https?:\/\/|\/(?!\/)|#)/i.test(item.link)?item.link:"";const cta=local(item.ctaVi,item.ctaEn);const isVideo=item.mediaType==="video";const image=firstImage(item);const textStyle=(role:"title"|"subtitle"|"body"|"cta")=>({...copyStyle(item,role),fontSize:"var(--flex-desktop-size)","--flex-desktop-size":`${homeNumber(st[role+"FontSizePx"],role==="title"?32:14,8,120)}px`,"--flex-mobile-size":`${homeNumber(st[role+"MobileSizePx"],role==="title"?24:14,8,100)}px`} as CSSProperties);
+ return <article key={item.id} data-homepage-item={item.id} className={`home-flex-item ${presentation.className}`} style={{...presentation.style,gridColumn:undefined,"--flex-width":`${homeNumber(st.flexWidthPct,100,10,100)}%`,"--flex-mwidth":`${homeNumber(st.flexMobileWidthPct,100,10,100)}%`,"--flex-left":st.flexAlign==="LEFT"?"0":"auto","--flex-right":st.flexAlign==="RIGHT"?"0":"auto","--flex-mleft":st.flexMobileAlign==="LEFT"?"0":"auto","--flex-mright":st.flexMobileAlign==="RIGHT"?"0":"auto","--flex-carousel-item":homeNumber(st.flexCarouselWidth,0,0,100)?`${homeNumber(st.flexCarouselWidth,32,20,100)}%`:"var(--campaign-carousel-width)","--flex-mcarousel-item":homeNumber(st.flexMobileCarouselWidth,0,0,100)?`${homeNumber(st.flexMobileCarouselWidth,65,20,100)}%`:"var(--campaign-carousel-mobile)","--flex-span":span,"--flex-mspan":mspan,"--flex-start":st.flexNewRow===true?1:"auto","--flex-mstart":st.flexMobileNewRow===true?1:"auto","--flex-ratio":ratio(st.flexRatio),"--flex-mratio":ratio(st.flexMobileRatio||st.flexRatio),"--flex-height":homeNumber(st.flexHeight,0,0,1600)?`${homeNumber(st.flexHeight,0,0,1600)}px`:"var(--home-block-height-desktop,auto)","--flex-mheight":homeNumber(st.flexMobileHeight,0,0,1200)?`${homeNumber(st.flexMobileHeight,0,0,1200)}px`:"var(--home-block-height-mobile,auto)","--flex-inset":`${homeNumber(st.flexInset,0,0,100)}px`,"--flex-shade":homeNumber(st.flexOverlay,24,0,85)/100} as CSSProperties}><div className={`home-flex-media${s.innerFrame?" campaign-frame":""}`} style={{"--campaign-frame-inset":`${homeNumber(s.frameInset,10,0,50)}px`,"--campaign-frame-width":`${homeNumber(s.frameWidth,1,1,8)}px`,"--campaign-frame-radius":`${homeNumber(s.frameRadius,12,0,60)}px`,"--campaign-frame-color":typeof s.frameColor==="string"&&/^#[0-9a-f]{3,8}$/i.test(s.frameColor)?s.frameColor:"#c8b47b"} as CSSProperties}>{isVideo?<HeroVideoMedia item={item} theme={theme}/>:image?<HeroSlider item={item} fallbackImage={image}/>:null}<div className="home-flex-shade"/><div className="home-flex-copy" style={{justifyContent:st.textPositionY==="TOP"?"flex-start":st.textPositionY==="CENTER"?"center":"flex-end",textAlign:st.textAlign==="LEFT"?"left":st.textAlign==="RIGHT"?"right":"center",padding:`${homeNumber(st.textInsetYPx,20,0,240)}px ${homeNumber(st.textInsetXPx,20,0,240)}px`,alignItems:st.textAlign==="LEFT"?"flex-start":st.textAlign==="RIGHT"?"flex-end":"center"}}>{local(item.subtitleVi,item.subtitleEn)&&<span className="cms-copy-subtitle" style={textStyle("subtitle")}>{local(item.subtitleVi,item.subtitleEn)}</span>}{local(item.titleVi,item.titleEn)&&<h2 className="cms-copy-title" style={textStyle("title")}>{local(item.titleVi,item.titleEn)}</h2>}{local(item.bodyVi,item.bodyEn)&&<p className="cms-copy-body" style={textStyle("body")}>{local(item.bodyVi,item.bodyEn)}</p>}{cta&&(link?<Link className="home-flex-cta cms-copy-cta" href={link} style={textStyle("cta")}>{cta}</Link>:<span className="home-flex-cta cms-copy-cta" style={textStyle("cta")}>{cta}</span>)}</div>{link&&!cta&&!isVideo&&item.images.length<=1&&<Link className="home-flex-hit" aria-label={local(item.titleVi,item.titleEn)||"Xem thêm"} href={link}/>}</div></article>;
  })}</section>;
 }

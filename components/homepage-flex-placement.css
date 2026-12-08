@@ -1,0 +1,4 @@
+/* Shared homepage / landing media placement. Keep grid allocation independent of media width. */
+.home-flex-grid:not(.campaign-carousel) > .home-flex-item {justify-self:stretch; width:auto; max-width:none; min-width:0; float:none;}
+.home-flex-grid:not(.campaign-carousel) > .home-flex-item > .home-flex-media {display:block; position:relative; inset:auto; float:none; box-sizing:border-box; width:var(--flex-width,100%) !important; max-width:100%; margin-inline-start:var(--flex-left,auto) !important; margin-inline-end:var(--flex-right,auto) !important;}
+@media(max-width:767px){.home-flex-grid:not(.campaign-carousel) > .home-flex-item > .home-flex-media {width:var(--flex-mwidth,100%) !important; margin-inline-start:var(--flex-mleft,auto) !important; margin-inline-end:var(--flex-mright,auto) !important;}}
