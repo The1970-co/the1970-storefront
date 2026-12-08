@@ -449,13 +449,15 @@ export default function StorefrontHomeClient({
   function renderBlock(block: HomepageConfig["blocks"][number]) {
     const blockItems=block.items??[];
     if(block.type==="PRODUCT_GRID"&&block.settings?.productMarquee)return <CampaignMarquee products={products} settings={block.settings} english={language==="en"} market={market}/>;
-    if(block.settings?.textOnly&&block.type!=="PRODUCT_GRID")return <CampaignText settings={block.settings} english={language==="en"}/>;
+    if(block.settings?.textOnly===true&&block.type!=="PRODUCT_GRID"&&!blockItems.some(item=>item.images?.some(image=>Boolean(image.url))||Boolean(item.videoUrl)||heroVideoConfig(item).urls.some(Boolean)))return <CampaignText settings={block.settings} english={language==="en"}/>;
     if(block.settings?.flexLayout===true&&block.type!=="PRODUCT_GRID")return <FlexibleMediaGrid block={block} language={language} theme={panelTheme}/>;
     switch(block.type){
       case "FULL_BLEED_HERO": {
-        const fullBleedItem=blockItems.find(isVisibleHomeItem);
-        return fullBleedItem ? (
+        const available=blockItems.filter(item=>isVisibleHomeItem(item)&&(item.images?.some(image=>Boolean(image.url))||Boolean(item.videoUrl)||heroVideoConfig(item).urls.some(Boolean)));
+        const heroItems=landing?available:available.slice(0,1);
+        return heroItems.length ? (<> {heroItems.map(fullBleedItem=>( 
           <FullBleedHero
+            key={fullBleedItem.id}
             item={fullBleedItem}
             settings={block.settings || {}}
             panel={block===panelBlock ? panel : {...panel,enabled:false}}
@@ -465,7 +467,7 @@ export default function StorefrontHomeClient({
             navigation={navigation}
             products={products}
           />
-        ) : null;
+        ))}</>) : null;
       }
       case "HERO_SPLIT": {
         const heroItem=blockItems[0] && isVisibleHomeItem(blockItems[0]) ? blockItems[0] : null;
