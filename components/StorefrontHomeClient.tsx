@@ -162,11 +162,11 @@ function cmsItemTextStyle(item: HomepageItem | null | undefined) {
     ),
     textInsetXPx: Math.max(
       0,
-      Math.min(240, Number(style.textInsetXPx || 28)),
+      Math.min(240, Number(style.textInsetXPx ?? 28)),
     ),
     textInsetYPx: Math.max(
       0,
-      Math.min(240, Number(style.textInsetYPx || 28)),
+      Math.min(240, Number(style.textInsetYPx ?? 28)),
     ),
   };
 }
@@ -872,7 +872,7 @@ function FullBleedHero({
     0,
     Math.min(0.7, Number(settings?.overlayOpacity ?? 0.24)),
   );
-  const align =
+  const align = item.style?.textAlign === "CENTER" || item.style?.textAlign === "RIGHT" || item.style?.textAlign === "LEFT" ? item.style.textAlign :
     settings?.contentAlign === "CENTER"
       ? "CENTER"
       : settings?.contentAlign === "RIGHT"
@@ -910,7 +910,7 @@ function FullBleedHero({
 
       {!isVideo && <div className="cms-fullbleed-overlay" />}
 
-      <div className="cms-fullbleed-content">
+      <div className="cms-fullbleed-content" style={item.style?.textPositionY||item.style?.textAlign?{...cmsTextContainerStyle(item),width:"auto",maxWidth:"none",display:"flex",flexDirection:"column",alignItems:align==="CENTER"?"center":align==="RIGHT"?"flex-end":"flex-start"}:undefined}>
         {item.subtitleVi ? (
           <div className="cms-fullbleed-kicker cms-copy-subtitle" style={copyStyle(item,"subtitle")}>{item.subtitleVi}</div>
         ) : null}
