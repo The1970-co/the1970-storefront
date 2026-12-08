@@ -394,13 +394,14 @@ export default function StorefrontHomeClient({
 
     function onMessage(event: MessageEvent) {
       const data = event.data;
-      if (event.source!==window.parent || !["https://operations.the1970.co", ...(location.hostname==="localhost"||location.hostname==="127.0.0.1"?["http://localhost:3000","http://127.0.0.1:3000"]:[])].includes(event.origin) || !data || typeof data !== "object") return;
+      if (event.source!==window.parent || !["https://operations.the1970.co", ...(location.hostname==="localhost"||location.hostname==="127.0.0.1"?["http://localhost:3000","http://127.0.0.1:3000"]:[]), ...(process.env.NEXT_PUBLIC_CMS_PREVIEW_ORIGINS||"").split(",").map(v=>v.trim()).filter(Boolean)].includes(event.origin) || !data || typeof data !== "object") return;
 
       if (
         data.type === "THE1970_HOMEPAGE_PREVIEW_CONFIG" &&
         data.config
       ) {
         setPreviewHomepage(data.config as HomepageConfig);
+        window.parent.postMessage({type:"THE1970_HOMEPAGE_PREVIEW_APPLIED"},event.origin);
       }
     }
 
