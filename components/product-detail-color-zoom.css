@@ -1,0 +1,9 @@
+/* Scoped overrides: retain all existing PDP presets. */
+.ts-pdp .ts-pdp-title-row.pdp-price-below { display:block; }
+.ts-pdp .pdp-price-below .ts-pdp-price-wrap { display:flex; align-items:baseline; justify-content:flex-start; gap:10px; margin:9px 0 5px; white-space:normal; }
+.ts-pdp .pdp-sibling-color { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+.ts-pdp .pdp-rl-zoom { background:transparent; color:#fff; overflow:hidden; }
+.ts-pdp .pdp-rl-zoom::backdrop { background:rgba(12,12,12,.50); backdrop-filter:blur(2px); }
+.ts-pdp .pdp-rl-zoom img { max-width:min(94vw,1800px); max-height:calc(100dvh - 96px); width:auto; height:auto; object-fit:contain; }
+.ts-pdp .pdp-rl-zoom .pdp-rl-close { color:#fff; background:rgba(0,0,0,.48); width:40px;height:40px;border-radius:50%;line-height:1; z-index:2; }
+.ts-pdp .pdp-rl-zoom-nav { color:white; background:rgba(0,0,0,.40); padding:4px 12px; border-radius:24px; }

@@ -134,6 +134,13 @@ export default async function ProductDetailPage({
   const combined = [...primary, ...secondary].filter((image,index,array)=>array.findIndex(other=>other.url===image.url)===index);
   const product = normalizeProduct({...rawProduct, images: combined, detailInfo: {...listRow?.detailInfo, ...rawProduct.detailInfo}},language);
   // Both root-slug and nested URLs read the same published CMS settings.
+  // Keep each published color on its own real listing URL, with its own gallery and inventory.
+  const siblingColors = rawProduct.colorKey && rawProduct.productId ? publicRows.flatMap(row=>{
+    if(row.productId!==rawProduct.productId || !row.colorKey || row.slug===rawProduct.slug || !validSlug(row.slug))return [];
+    const item=normalizeProduct(row,language);
+    const color=item.variants[0]?.color;
+    return color?[{slug:item.slug,color,imageUrl:item.imageUrl,available:item.variants.some((v:{stock:number})=>v.stock>0)}]:[];
+  }) : [];
   const config = normalizeDetailConfig(rawHomepage?.productDetailConfig ?? rawHomepage?.publishedConfig?.productDetailConfig);
   const detail = Object.prototype.hasOwnProperty.call(config.products, product.slug) ? config.products[product.slug] : {};
   const options = optionsForPreset(config,detail.layout??config.options.layout);
@@ -172,6 +179,6 @@ export default async function ProductDetailPage({
     ...(offers.length ? {offers} : {})};
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd).replace(/</g, "\\u003c")}} />
-    <ProductDetailClient key={product.id} product={product} related={related} options={options} detail={detail} mix={mix} language={language} bottom={config.bottom} />
+    <ProductDetailClient key={product.id} product={product} siblingColors={siblingColors} related={related} options={options} detail={detail} mix={mix} language={language} bottom={config.bottom} />
   </>;
 }

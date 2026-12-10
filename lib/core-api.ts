@@ -55,6 +55,7 @@ function publicProduct(
     productId: String(raw.productId || raw.id || ""),
     colorKey: String(raw.colorKey || ""),
     featured: raw.featured === true,
+    colorDisplayMode: raw.colorDisplayMode === "SEPARATE" ? "SEPARATE" : "GROUPED",
     name: String(raw.name || ""),
     titleVi: String(raw.titleVi || ""),
     titleEn: String(raw.titleEn || ""),

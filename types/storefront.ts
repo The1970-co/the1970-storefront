@@ -17,6 +17,7 @@ export type StorefrontProduct = {
   productId?: string;
   colorKey?: string;
   featured?: boolean;
+  colorDisplayMode?: "GROUPED" | "SEPARATE";
   name: string;
   titleVi?: string;
   titleEn?: string;

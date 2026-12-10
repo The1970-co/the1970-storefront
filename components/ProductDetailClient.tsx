@@ -7,13 +7,15 @@ import "../app/products/[slug]/product-detail.css";
 import "./product-detail-refined.css";
 import "./product-detail-rl.css";
 import "./product-detail-bottom.css";
+import "./product-detail-color-zoom.css";
 import RLGallery from "./RLGallery";
 import ProductImageZoomTarget from "./ProductImageZoomTarget";
 import { optimizedImage, imageSrcSet } from "./pdp-gallery-image";
 import {sizeValue,displayMeasurement,detailCopyStyle,detailLines,detailSectionTitle,type DetailLanguage,DETAIL_FONTS,introductionFromLegacy,type ProductDetailInfo} from "@/lib/size-guide";
 import { useEffect, useMemo, useState, useRef, type CSSProperties, type ReactNode } from "react";
+import FooterNewsletter from "./FooterNewsletter";
 import { catalogEnglish } from "@/lib/catalog-language";
-import { DEFAULT_DETAIL_OPTIONS, DEFAULT_PRODUCT_BOTTOM, normalizeProductBottom, normalizeDetailConfig, type ProductDetailBottom, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
+import { DEFAULT_DETAIL_OPTIONS, DEFAULT_PRODUCT_BOTTOM, footerLinks, normalizeProductBottom, normalizeDetailConfig, type ProductDetailBottom, parseMeasurements, type ProductDetailOptions, type ProductDetailContent } from "@/lib/product-detail-presets";
 
 type Variant = {
   id: string;
@@ -75,6 +77,8 @@ function colorHex(name: string) {
 
   if (key.includes("black") || key.includes("đen")) return "#202020";
   if (key.includes("navy") || key.includes("xanh than")) return "#27313d";
+  if (key.includes("light blue") || key.includes("xanh nhạt")) return "#a9c5d7";
+  if (key.includes("dark blue") || key.includes("xanh đậm")) return "#354b62";
   if (key.includes("blue") || key.includes("xanh")) return "#5f7180";
   if (key.includes("olive") || key.includes("rêu")) return "#6d7157";
   if (key.includes("sage")) return "#8a8d79";
@@ -105,6 +109,7 @@ function stripHtml(value: string) {
 export default function ProductDetailClient({
   product,
   related = [],
+  siblingColors = [],
   bottom: publishedBottom = DEFAULT_PRODUCT_BOTTOM,
   options: publishedOptions = DEFAULT_DETAIL_OPTIONS,
   detail = {},
@@ -113,6 +118,7 @@ export default function ProductDetailClient({
 }: {
   product: Product;
   related?: Product[];
+  siblingColors?: Array<{slug:string;color:string;imageUrl:string;available:boolean}>;
   bottom?: ProductDetailBottom;
   options?: ProductDetailOptions;
   detail?: ProductDetailContent;
@@ -336,6 +342,7 @@ export default function ProductDetailClient({
       <main className={`ts-pdp ${editorial ? "pdp-editorial" : "pdp-classic"}${previewOptions?" pdp-preview":""}${rl?" pdp-rl":revive?" pdp-revive":options.layout==="COMPACT"?" pdp-compact":""}${images.length>0&&(rl||revive||swipe)?" pdp-has-rl-gallery":""}${swipe&&images.length>0?" pdp-swipe":""}${fullBleed?" pdp-mobile-bleed":""}${(options.relatedSwipe??rl)?" pdp-related-swipe":""}${sticky&&stickyVisible&&!drawer&&!cartOpen?" pdp-sticky-active":""}${options.imageRatio === "NATURAL" ? " pdp-original-ratio" : ""}`} style={layoutStyle}>
         <dialog ref={zoomDialog} className="pdp-rl-zoom" aria-label={t("Ảnh sản phẩm độ phân giải cao","High-resolution product image")}
           onClose={()=>setZoomIndex(null)}
+          onClick={event=>{if(event.target===event.currentTarget)zoomDialog.current?.close();}}
           onKeyDown={event=>{
             if(zoomIndex===null)return;
             if(event.key==="ArrowLeft")setZoomIndex(Math.max(0,zoomIndex-1));
@@ -374,14 +381,9 @@ export default function ProductDetailClient({
                 </Link>
               </nav>
 
-              <div className="ts-pdp-title-row">
+              <div className="ts-pdp-title-row pdp-price-below">
                 <div>
                   <h1>{product.name}</h1>
-                  {selectedColor ? (
-                    <div className="ts-pdp-subtitle">{language==="en"?catalogEnglish(selectedColor):selectedColor}</div>
-                  ) : null}
-                </div>
-
                 <div className="ts-pdp-price-wrap">
                   <strong>
                     {displayPrice > 0 ? money(displayPrice) : t("Liên hệ","Contact us")}
@@ -390,10 +392,12 @@ export default function ProductDetailClient({
                     <del>{money(comparePrice)}</del>
                   ) : null}
                 </div>
+                {selectedColor ? <div className="ts-pdp-subtitle">{language==="en"?catalogEnglish(selectedColor):selectedColor}</div> : null}
+                </div>
               </div>
 
 
-              {colors.length ? (
+              {colors.length || siblingColors.length ? (
                 <section className="ts-pdp-option">
                   <div className="ts-pdp-option-head">
                     <span>
@@ -422,6 +426,7 @@ export default function ProductDetailClient({
                         </button>
                       );
                     })}
+                    {siblingColors.filter((item,index,all)=>!colors.includes(item.color)&&all.findIndex(other=>other.color===item.color)===index).map(item=><Link key={item.slug} href={`/products/${encodeURIComponent(item.slug)}`} className={`ts-pdp-color pdp-sibling-color ${item.available?"":"is-disabled"}`} aria-label={language==="en"?catalogEnglish(item.color):item.color} title={`${language==="en"?catalogEnglish(item.color):item.color}${item.available?"":t(" — Hết hàng"," — Out of stock")}`}><span style={{background:colorHex(item.color)}}/></Link>)}
                   </div>
                 </section>
               ) : null}
@@ -589,6 +594,25 @@ export default function ProductDetailClient({
               : <img style={{height:bottom.mediaHeight||undefined,maxHeight:bottom.mediaHeight?"none":undefined,objectFit:"cover",objectPosition:`${bottom.mediaPositionX}% ${bottom.mediaPositionY}%`}} src={bottom.mediaUrl} alt={bottom.mediaAlt} loading="lazy" decoding="async"/>}
           </section>}
           {bottom.recentEnabled && <ProductRail title={t("Đã xem gần đây","Recently viewed")} language={language} columns={bottom.columns} items={recent}/>}
+          <footer className="pdp-detailed-footer" style={{color:bottom.footerTextColor,backgroundImage:bottom.footerBackgroundUrl?`url(${JSON.stringify(bottom.footerBackgroundUrl)})`:undefined,backgroundSize:"cover",backgroundPosition:`${bottom.footerBackgroundX}% ${bottom.footerBackgroundY}%`,fontFamily:bottom.footerFont,"--footer-font-size":`${bottom.footerFontSize}px`,"--footer-title-size":`${bottom.footerTitleSize}px`} as CSSProperties}>
+            <div className="pdp-footer-columns">
+              {bottom.footerColumns.map((column,index)=><section key={index}>
+                <h2>{t(column.titleVi,column.titleEn||column.titleVi)}</h2>
+                {footerLinks(column.links).map((link,index)=>link.href?<a key={index} href={link.href}
+                  onClick={()=>{if(link.href==="#pdp-shipping"){const node=document.getElementById("pdp-shipping");if(node instanceof HTMLDetailsElement)node.open=true;}}}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
+              </section>)}
+              <section>{bottom.newsletterEnabled?<FooterNewsletter language={language}/>:<h2>THE 1970</h2>}<p>{t(bottom.footerNoteVi,bottom.footerNoteEn)}</p>
+                {bottom.contactUrl&&<a className="pdp-footer-contact" href={bottom.contactUrl}>{t("Liên hệ với chúng tôi","Contact us")} →</a>}
+              </section>
+            </div>
+            {bottom.socialLinks&&<nav className="pdp-footer-social" aria-label={t("Mạng xã hội","Social media")}>
+              {footerLinks(bottom.socialLinks).map((link,index)=>link.href?<a key={index} href={link.href}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
+            </nav>}
+            <div className="pdp-footer-legal">
+              {footerLinks(bottom.legalLinks).map((link,index)=>link.href?<a key={index} href={link.href}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</a>:<span className="pdp-footer-text" key={index}>{link.icon&&<span aria-hidden="true" style={{marginInlineEnd:8}}>{link.icon}</span>}{t(link.vi,link.en||link.vi)}</span>)}
+              <p>{bottom.copyright}</p>
+            </div>
+          </footer>
         </div>
         {sticky&&stickyVisible&&!drawer&&!cartOpen?<div className="pdp-rl-sticky"><button type="button" disabled={!productHasStock} onClick={stickyAdd}>{productHasStock?t("THÊM VÀO GIỎ","ADD TO BAG"):t("HẾT HÀNG","OUT OF STOCK")}</button></div>:null}
       </main>

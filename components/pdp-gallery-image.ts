@@ -7,6 +7,7 @@ export function optimizedImage(url: string, width: number) {
   } catch { return url; }
 }
 export function imageSrcSet(url: string, widths: number[]) {
-  const candidates=widths.some(w=>w>=900)?[...new Set([...widths,1440,1920,2400])].sort((a,b)=>a-b):widths;
+  // Normal gallery uses bounded responsive derivatives; zoom uses the stored source URL.
+  const candidates=[...new Set(widths.map(w=>Math.min(w,1080)))].sort((a,b)=>a-b);
   return optimizedImage(url,widths[0])===url ? undefined : candidates.map(width=>`${optimizedImage(url,width)} ${width}w`).join(", ");
 }
