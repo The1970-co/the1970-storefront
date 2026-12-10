@@ -2,6 +2,7 @@
 import {homepageEnglish} from "@/lib/homepage-language";
 import type {StorefrontLanguage} from "@/lib/storefront-language";
 import Link from "next/link";
+import SocialFeed from "./SocialFeed";
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
 import {heroAction,heroBackground,heroFont,heroMixedRows,heroRows,normalizeHeroPanel,heroTypography,type HeroTypography,type HeroPanelConfig,type HeroBlock} from "@/lib/hero-panel";
 import {includedCollectionSlugs} from "@/lib/website-collection-tree";
@@ -26,6 +27,7 @@ export default function HeroRightPanel({config,theme,products,navigation,editori
  const selected=explore.find(b=>b.id===(activeId??defaultId));
  useEffect(()=>{setLimit(c.initialCount);if(mobile&&selected&&scrollOnOpen.current){scrollOnOpen.current=false;resultsRef.current?.scrollIntoView({block:"start",behavior:"auto"});}},[selected?.id,c.initialCount,mobile]);
  const items=useMemo(()=>{if(!selected)return [];const slugs=includedCollectionSlugs(selected.collectionSlug,navigation);return products.filter(p=>selected.collectionSlug==="all"||p.websiteCategorySlugs?.some(s=>slugs.has(s.toLowerCase()))).sort((a,b)=>(Date.parse(b.publishedAt||"")||0)-(Date.parse(a.publishedAt||"")||0));},[products,navigation,selected?.collectionSlug]);
+ if(c.enabled&&c.mode==="SOCIAL")return <SocialFeed compact height={c.socialHeight??750} showContent={c.socialContent} showDate={c.socialDate} showShop={c.socialShop}/>;
  if(!c.enabled||!blocks.length)return null;
  const mixed=c.desktopLayout==="MIXED";
  const cols=mixed?2:mobile?c.mobileColumns:c.columns;

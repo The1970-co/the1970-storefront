@@ -1,0 +1,1 @@
+.ts-social-hero-block{display:grid;grid-template-columns:minmax(0,var(--social-main-width,75fr)) minmax(0,var(--social-hero-width,25fr));align-items:start;gap:0;width:100%}.ts-social-hero-block>div{min-width:0;max-width:100%}@media(max-width:767px){.ts-social-hero-block{grid-template-columns:minmax(0,1fr)}}

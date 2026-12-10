@@ -11,6 +11,8 @@ import "./homepage-flex-placement.css";
 import "./hero-video-mobile.css";
 import { homepageEnglish } from "@/lib/homepage-language";
 import type { StorefrontLanguage } from "@/lib/storefront-language";
+import SocialFeed from "./SocialFeed";
+import "./social-hero-block.css";
 import HeroRightPanel from "@/components/HeroRightPanel";
 import { normalizeHeroPanel, type HeroPanelConfig, type HeroTypography } from "@/lib/hero-panel";
 import type {Spin360} from "@/components/ProductSpin360";
@@ -446,6 +448,7 @@ export default function StorefrontHomeClient({
   const referenceCard=visibleBlocks.find(block=>block.type==="HERO_SPLIT")?.items?.slice(2,6).find(item=>isVisibleHomeItem(item)&&Boolean(item.titleVi?.trim()));
   const editorialTypography=referenceCard ? editorialHeroTypography(referenceCard) : undefined;
 
+  function socialFor(settings:HomeBlockSettings){const s=(settings||{}) as Record<string,any>;return <SocialFeed compact height={homeNumber(s.socialFeedHeight,750,300,1200)} showContent={s.socialFeedContent!==false} showDate={false} titleFont={String(s.socialFeedTitleFont||"")} bodyFont={String(s.socialFeedBodyFont||"")} titleSize={homeNumber(s.socialFeedTitleSize,14,10,28)} bodySize={homeNumber(s.socialFeedBodySize,13,10,28)} showShop={market==="VN"&&s.socialFeedShop!==false}/>;}
   function renderBlock(block: HomepageConfig["blocks"][number]) {
     const blockItems=block.items??[];
     if(block.type==="PRODUCT_GRID"&&block.settings?.productMarquee)return <CampaignMarquee products={products} settings={block.settings} english={language==="en"} market={market}/>;
@@ -460,7 +463,7 @@ export default function StorefrontHomeClient({
             key={fullBleedItem.id}
             item={fullBleedItem}
             settings={block.settings || {}}
-            panel={block===panelBlock ? panel : {...panel,enabled:false}}
+            panel={block===panelBlock && !(block.settings as Record<string,any>)?.socialFeedEnabled ? panel : {...panel,enabled:false}}
             panelTheme={panelTheme}
             language={language}
             editorialTypography={editorialTypography}
@@ -473,11 +476,12 @@ export default function StorefrontHomeClient({
         const heroItem=blockItems[0] && isVisibleHomeItem(blockItems[0]) ? blockItems[0] : null;
         const introItem=blockItems[1] && isVisibleHomeItem(blockItems[1]) ? blockItems[1] : null;
         const miniItems=blockItems.slice(2,6).filter(isVisibleHomeItem);
+        const social=(block.settings as Record<string,any>)?.socialFeedEnabled===true;
         const heroPresentation=homeItemPresentation(heroItem);
         const introPresentation=homeItemPresentation(introItem);
         return heroItem || introItem || miniItems.length ? (
           <section className="the1970-editorial">
-            <div className="the1970-editorial-grid" data-single-column={(!heroItem || (!introItem&&!miniItems.length))?"true":undefined} style={homeSplitStyle(block.settings)}>
+            <div className="the1970-editorial-grid" data-single-column={(!heroItem || (!social&&!introItem&&!miniItems.length))?"true":undefined} style={social?{...homeSplitStyle(block.settings),"--home-hero-left":`${100-homeNumber((block.settings as Record<string,any>).socialFeedWidth,25,20,50)}fr`,"--home-hero-right":`${homeNumber((block.settings as Record<string,any>).socialFeedWidth,25,20,50)}fr`} as CSSProperties:homeSplitStyle(block.settings)}>
               {heroItem ? (
                 <div className={`editorial-hero ${heroPresentation.className}`} style={heroPresentation.style}>
                   <HeroSlider item={heroItem} fallbackImage="" className="editorial-hero-image" />
@@ -543,7 +547,7 @@ export default function StorefrontHomeClient({
                 </div>
               ) : null}
 
-              {(introItem || miniItems.length>0) && <div className="editorial-side">
+              {social ? <div style={{minWidth:0}}>{socialFor(block.settings)}</div> : (introItem || miniItems.length>0) && <div className="editorial-side">
                 {introItem ? (
                   <div className={`editorial-intro has-bg ${introPresentation.className}`} style={introPresentation.style}>
                     {introItem.images?.some((image) =>
@@ -837,7 +841,11 @@ export default function StorefrontHomeClient({
     <>
       <main className="homepage-block-stack">
         <CampaignPage blocks={visibleBlocks} config={effectiveHomepage?.campaign||{}} english={language==="en"} render={block=>{
-          const content=renderBlock(block);
+          const baseContent=renderBlock(block);
+          const socialSettings=(block.settings||{}) as Record<string,any>;
+          const attachSocial=socialSettings.socialFeedEnabled===true&&(block.type==="FULL_BLEED_HERO"||(block.type==="HERO_SPLIT"&&socialSettings.flexLayout===true));
+          const socialWidth=homeNumber(socialSettings.socialFeedWidth,25,20,50);
+          const content=attachSocial&&baseContent!==null?<div className="ts-social-hero-block" style={{"--social-hero-width":`${socialWidth}fr`,"--social-main-width":`${100-socialWidth}fr`} as CSSProperties}><div style={{minWidth:0}}>{baseContent}</div><div style={{minWidth:0}}>{socialFor(block.settings)}</div></div>:baseContent;
           const settings=block.settings;
           const heading=<BlockHeading settings={settings} language={language}/>;
           if(content===null && settings?.heading?.enabled!==true)return null;
@@ -880,7 +888,7 @@ function FullBleedHero({
         : "LEFT";
 
   const presentation=homeItemPresentation(item);
-  const hasPanel=panel.enabled && panel.blocks.some(b=>b.enabled);
+  const hasPanel=panel.enabled && (panel.mode==="SOCIAL"||panel.blocks.some(b=>b.enabled));
   const panelBelow=hasPanel && panel.desktopLayout==="BAND";
   const categoryPanel=hasPanel ? <div className={`hero-video-category-stage${panel.background==="TRANSPARENT"?" hero-video-category-transparent":""}`}>
     <HeroRightPanel language={language} config={panel} theme={panelTheme} products={products} navigation={navigation} editorialTypography={editorialTypography}/>
