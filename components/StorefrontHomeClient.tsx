@@ -448,7 +448,7 @@ export default function StorefrontHomeClient({
   const referenceCard=visibleBlocks.find(block=>block.type==="HERO_SPLIT")?.items?.slice(2,6).find(item=>isVisibleHomeItem(item)&&Boolean(item.titleVi?.trim()));
   const editorialTypography=referenceCard ? editorialHeroTypography(referenceCard) : undefined;
 
-  function socialFor(settings:HomeBlockSettings){const s=(settings||{}) as Record<string,any>;return <SocialFeed compact height={homeNumber(s.socialFeedHeight,750,300,1200)} showContent={s.socialFeedContent!==false} showDate={false} titleFont={String(s.socialFeedTitleFont||"")} bodyFont={String(s.socialFeedBodyFont||"")} titleSize={homeNumber(s.socialFeedTitleSize,14,10,28)} bodySize={homeNumber(s.socialFeedBodySize,13,10,28)} showShop={market==="VN"&&s.socialFeedShop!==false}/>;}
+  function socialFor(settings:HomeBlockSettings){const s=(settings||{}) as Record<string,any>;return <SocialFeed compact height={homeNumber(s.socialFeedHeight,750,300,1200)} showContent={s.socialFeedContent!==false} showDate={false} titleFont={String(s.socialFeedTitleFont||"")} bodyFont={String(s.socialFeedBodyFont||"")} titleSize={homeNumber(s.socialFeedTitleSize,14,10,28)} bodySize={homeNumber(s.socialFeedBodySize,13,10,28)} mobileWidth={homeNumber(s.socialFeedMobileWidth,94,60,100)} mobileHeight={homeNumber(s.socialFeedMobileHeight,400,200,800)} mobilePostLimit={homeNumber(s.socialFeedMobilePostLimit,3,1,10)} showShop={market==="VN"&&s.socialFeedShop!==false}/>;}
   function renderBlock(block: HomepageConfig["blocks"][number]) {
     const blockItems=block.items??[];
     if(block.type==="PRODUCT_GRID"&&block.settings?.productMarquee)return <CampaignMarquee products={products} settings={block.settings} english={language==="en"} market={market}/>;
