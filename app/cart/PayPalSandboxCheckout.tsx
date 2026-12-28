@@ -20,12 +20,13 @@ async function api(path:string,body:unknown) {
   if(!r.ok)throw new Error("test request failed");
   return r.json();
 }
-export default function PayPalSandboxCheckout({items,subtotal,english}:{items:Item[];subtotal:number|null;english:boolean}) {
+export default function PayPalSandboxCheckout({items,english}:{items:Item[];english:boolean}) {
   const t=(vi:string,en:string)=>english?en:vi;
   const [enabled,setEnabled]=useState(false),[session,setSession]=useState<Session|null>(null);
   const [key,setKey]=useState(""),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
   const [done,setDone]=useState(false);
   const lock=useRef(false);
+  const subtotal=items.length<=100&&items.every(x=>Number.isInteger(x.qty)&&x.qty>=1&&x.qty<=99)&&new Set(items.map(x=>x.variantId)).size===items.length?items.reduce((sum,x)=>sum+x.qty,0):0;
   const cart=JSON.stringify([...items].sort((a,b)=>a.variantId.localeCompare(b.variantId)));
   useEffect(()=>{
     if(!paypalSandboxEnabled())return;
@@ -67,7 +68,8 @@ export default function PayPalSandboxCheckout({items,subtotal,english}:{items:It
   if(!enabled)return null;
   return <section className="web-payment-methods" aria-label="PayPal Sandbox" style={{marginTop:16,padding:12,border:"1px dashed #8b7354",display:"grid",gap:10}}>
     <strong>PayPal · SANDBOX</strong>
-    <small>{t("Chỉ kiểm thử USD; không thanh toán thật, không gồm phí vận chuyển.","USD test only; no real charge or shipping fee.")}</small>
+    <small>{t("Giá thử tự động 1 USD/sản phẩm. Không thu tiền thật, không phí vận chuyển.","Automatic test price: USD 1 per item. No real charge or shipping fee.")}</small>
+    <div className="web-summary"><span>{t("Tổng tiền test","Test total")}</span><strong>${subtotal.toFixed(2)} USD</strong></div>
     {!done&&<><input type="password" autoComplete="off" maxLength={256} value={key} onChange={e=>setKey(e.target.value)} placeholder={t("Mã truy cập test","Test access key")} aria-label={t("Mã truy cập test","Test access key")} disabled={busy}/>
     <button type="button" className="web-checkout-btn" disabled={busy||!subtotal||!key} onClick={()=>void start()}>{busy?t("Đang xử lý…","Processing…"):t("Mở PayPal Sandbox","Open PayPal Sandbox")}</button>
     {session&&<button type="button" disabled={busy} onClick={()=>void verify()}>{t("Kiểm tra / hoàn tất thanh toán test","Verify / complete test payment")}</button>}</>}

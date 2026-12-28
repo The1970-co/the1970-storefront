@@ -1,7 +1,7 @@
 "use client";
 
 import "./cart.css";
-import PayPalSandboxCheckout, {paypalSandboxReturn} from "./PayPalSandboxCheckout";
+import PayPalSandboxCheckout, {paypalSandboxEnabled} from "./PayPalSandboxCheckout";
 
 import { US_STATES, readUsAddress } from "@/lib/us-address";
 import { productNameForLanguage } from "@/lib/localized-product-name";
@@ -106,7 +106,8 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
   const t:Translate=(vi,en)=>english?en:vi;
   const money=(value:number,currency:"USD"|"VND"="VND")=>new Intl.NumberFormat(english?"en-US":"vi-VN",{style:"currency",currency,maximumFractionDigits:currency==="USD"?2:0}).format(value);
   const [country,setCountry]=useState<"VN"|"US">("VN");
-  useEffect(()=>{if(paypalSandboxReturn())setCountry("US");},[]);
+  const [sandboxMode,setSandboxMode]=useState(false);
+  useEffect(()=>{if(paypalSandboxEnabled()){setSandboxMode(true);setCountry("US");}},[]);
   const [usFields,setUsFields]=useState({city:"",state:"",postalCode:""});
   const us=country==="US";
   const usAddress=readUsAddress(usFields);
@@ -118,7 +119,7 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
   function refreshUsQuote(){setUsQuote(null);setQuoteAttempt(attempt=>attempt+1);}
   const [quoteAttempt,setQuoteAttempt]=useState(0);
   useEffect(()=>{
-    if(!us || !items.length)return;
+    if(!us || !items.length || paypalSandboxEnabled())return;
     const controller=new AbortController();
     setUsQuoteStatus("loading");
     void fetch(`${commerceBase}/quote/us`,{method:"POST",headers:{"Content-Type":"application/json"},body:quoteKey,signal:controller.signal})
@@ -199,6 +200,7 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
   const subtotal=useMemo(()=>items.reduce((s,x)=>s+Number(x.price||0)*Number(x.qty||0),0),[items]);
 
   async function checkout(){
+    if(paypalSandboxEnabled())return;
     if(busy || !items.length || (us?!currentQuote:!settings?.cartEnabled || !settings.checkoutEnabled)) return;
     if(!us&&((paymentMethod==="COD"&&!codEnabled)||(paymentMethod==="VIETQR"&&!qrEnabled))) return setError(t("Chưa có phương thức thanh toán phù hợp.","No suitable payment method is available."));
     if(!form.fullName.trim() || !form.phone.trim() || !form.addressLine1.trim()) return setError(t("Vui lòng nhập họ tên, số điện thoại và địa chỉ nhận hàng.","Enter your full name, phone number, and delivery address."));
@@ -225,7 +227,7 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
   const payosToken=order?.payos?.token;
   const payosState=order?.payos?.state;
   useEffect(()=>{
-    if(!payosCode||!payosToken||payosState==="PAID")return;
+    if(paypalSandboxEnabled()||!payosCode||!payosToken||payosState==="PAID")return;
     let stopped=false;let timer:ReturnType<typeof setTimeout>|undefined;
     const controller=new AbortController();
     async function check(){
@@ -254,11 +256,11 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
     finally{setPaymentRetry(false);setPaymentAttempt(v=>v+1);}
   }
 
-  if(!order && !us && settings && !settings.cartEnabled && !items.length){
+  if(!sandboxMode && !order && !us && settings && !settings.cartEnabled && !items.length){
     return <main className="web-cart-shell"><h1>{t("Giỏ hàng đang tắt","Shopping bag unavailable")}</h1><Link href="/">{t("Quay lại trang chủ","Back to home")}</Link></main>
   }
 
-  if(order){
+  if(order && !sandboxMode){
     return <main className="web-cart-shell">
       <div className="web-order-success">
         <div className="web-cart-kicker">THE 1970</div>
@@ -299,11 +301,12 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
           <div><Link href={x.slug?`/products/${x.slug}`:"#"}>{productNameForLanguage(x,language)}</Link><p>{english?(colorNames[x.color?.trim().toLowerCase()]??x.color):x.color} / {x.size}</p>
           <div className="web-cart-qty"><button onClick={()=>setItems(v=>v.map((a,j)=>j===i?{...a,qty:Math.max(1,a.qty-1)}:a))}>−</button><span>{x.qty}</span><button onClick={()=>setItems(v=>v.map((a,j)=>j===i?{...a,qty:a.qty+1}:a))}>+</button></div>
           <button className="web-remove" onClick={()=>setItems(v=>v.filter((_,j)=>j!==i))}>{t("Xóa","Remove")}</button></div>
-          <strong>{us?(currentQuote?money((currentQuote.items.find(item=>item.variantId===x.variantId)?.unitPrice??0)*x.qty,"USD"):"—"):money(x.price*x.qty)}</strong>
+          <strong>{sandboxMode?money(x.qty,"USD"):us?(currentQuote?money((currentQuote.items.find(item=>item.variantId===x.variantId)?.unitPrice??0)*x.qty,"USD"):"—"):money(x.price*x.qty)}</strong>
         </article>):<p>{t("Chưa có sản phẩm trong giỏ.","Your bag is empty.")}</p>}
       </section>
 
       <aside className="web-checkout">
+        {sandboxMode?<><h2>{t("Thử thanh toán PayPal","Test PayPal payment")}</h2><PayPalSandboxCheckout items={items.map(({variantId,qty})=>({variantId,qty}))} english={english}/></>:<>
         <h2>{t("Thông tin nhận hàng","Delivery information")}</h2>
         <p className="web-cart-note">{accountName?<>{t("Đặt hàng với tài khoản","Ordering as")} <strong>{accountName}</strong> · <Link href="/account">{t("Tài khoản","My account")}</Link></>:<>{t("Đã có tài khoản?","Already have an account?")} <Link href="/account/login?next=cart">{t("Đăng nhập","Sign in")}</Link> {t("để lưu đơn vào lịch sử mua hàng.","to save your order to your purchase history.")}</>}</p>
         <div className="web-address-fields">
@@ -344,10 +347,10 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
         {us ? <>
           {items.length>0&&usQuoteStatus==="loading"&&<p role="status">{t("Đang tải giá USD…","Loading USD prices…")}</p>}
           {usQuoteStatus==="error"&&<p role="status">{t("Chưa có giá USD hoặc chưa mở đặt hàng Mỹ cho giỏ này.","US pricing or checkout is unavailable for this bag.")} <button type="button" onClick={refreshUsQuote}>{t("Thử lại","Try again")}</button></p>}
-          <PayPalSandboxCheckout items={items.map(({variantId,qty})=>({variantId,qty}))} subtotal={currentQuote?.subtotal??null} english={english}/>
           {currentQuote&&<><p className="web-cart-note">{t("Thanh toán khi nhận hàng (COD).","Cash on delivery (COD).")}</p>
             <button type="button" className="web-checkout-btn" disabled={busy||!usAddress} onClick={()=>void checkout()}>{busy?t("Đang xử lý…","Processing…"):t("Đặt hàng","Place order")}</button></>}
         </>:settingsLoading?<p className="web-cart-note" role="status">{t("Đang tải cài đặt giỏ hàng…","Loading cart settings…")}</p>:settingsError?<div className="web-cart-error" role="alert">{settingsError} <button type="button" onClick={()=>setSettingsAttempt(v=>v+1)}>{t("Thử lại","Try again")}</button></div>:settings?.checkoutEnabled?<button className="web-checkout-btn" disabled={busy||!hydrated||!items.length||!provinceId||!districtId||!wardCode||(paymentMethod==="COD"?!codEnabled:!qrEnabled)} onClick={()=>void checkout()}>{busy?t("Đang xử lý...","Processing…"):paymentMethod==="VIETQR"?t("Đặt hàng & nhận QR","Place order and get QR code"):t("Đặt hàng","Place order")}</button>:settings?.checkoutEnabled===false?<p className="web-cart-note">{t("Checkout hiện đang tắt trong Cài đặt website.","Checkout is currently unavailable.")}</p>:null}
+        </>}
       </aside>
     </div>
   </main>
