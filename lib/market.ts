@@ -5,12 +5,12 @@ export function marketFromHost(host=''): Market {
   const vn=(process.env.VN_DOMAIN||'the1970.vn').trim().toLowerCase();
   const intl=(process.env.INTL_DOMAIN||'the1970.co').trim().toLowerCase();
   // Explicit VN storefronts must take priority over the international suffix.
-  if (clean === 'web.the1970.co' || clean === 'the1970.vn' ||
+  if (clean === 'test.the1970.co' || clean === 'web.the1970.co' || clean === 'the1970.vn' ||
       clean.endsWith('.the1970.vn') || clean === vn || clean.endsWith('.'+vn) ||
       clean === 'localhost' || clean === '127.0.0.1') {
     return {code:'VN',locale:'vi-VN',currency:'VND',domain:vn};
   }
-  if(clean===intl || clean.endsWith('.'+intl)) return {code:'INTL',locale:'en-US',currency:'USD',domain:intl};
+  if(clean===intl || clean==='www.'+intl) return {code:'INTL',locale:'en-US',currency:'USD',domain:intl};
   return {code:'VN',locale:'vi-VN',currency:'VND',domain:vn};
 }
 export function t(code:MarketCode){return code==='VN'?{

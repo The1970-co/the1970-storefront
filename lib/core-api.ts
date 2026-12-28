@@ -28,7 +28,6 @@ function publicVariant(
           raw.priceUsd ??
             raw.usPrice ??
             raw.internationalPrice ??
-            (strictCurrency ? 0 : raw.price) ??
             0,
         );
 
@@ -107,7 +106,7 @@ export async function getProducts(
   market: MarketCode,
   collection = false,
 ): Promise<StorefrontProductWithCategories[]> {
-  const rows = await request<AnyRecord[]>(collection ? `/storefront/products?market=${market === "VN" ? "VN" : "INTERNATIONAL"}` : "/storefront/products");
+  const rows = await request<AnyRecord[]>(`/storefront/products?market=${market === "VN" ? "VN" : "INTERNATIONAL"}`);
 
   return Array.isArray(rows)
     ? rows.map((row) => publicProduct(row, market, collection))
@@ -119,7 +118,7 @@ export async function getProduct(
   market: MarketCode,
 ): Promise<StorefrontProductWithCategories | null> {
   const row = await request<AnyRecord>(
-    `/storefront/products/${encodeURIComponent(slug)}`,
+    `/storefront/products/${encodeURIComponent(slug)}?market=${market==="VN"?"VN":"INTERNATIONAL"}`,
   );
 
   return row ? publicProduct(row, market) : null;

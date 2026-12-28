@@ -313,7 +313,7 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
           <label>{t("Quốc gia nhận hàng","Delivery country")}
             <select disabled={busy} value={country} onChange={event=>{setCountry(event.target.value as "VN"|"US");setUsQuote(null);setError("");}}>
               <option value="VN">{t("Việt Nam","Vietnam")}</option>
-              <option value="US">{t("Hoa Kỳ","United States")}</option>
+
             </select>
           </label>
           <input aria-label={t("Họ và tên","Full name")} autoComplete="name" value={form.fullName} onChange={e=>setForm(v=>({...v,fullName:e.target.value}))} placeholder={t("Họ và tên","Full name")} disabled={busy}/>

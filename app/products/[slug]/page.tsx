@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { marketFromHost } from "@/lib/market";
 import { productNameForLanguage } from "@/lib/localized-product-name";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -89,7 +91,8 @@ async function request(path: string) {
 
 export async function generateMetadata({params}: {params: Promise<{slug: string}>}): Promise<Metadata> {
   const {slug} = await params;
-  const product = await seoProduct(slug);
+  const market = marketFromHost((await headers()).get("host")||"");
+  const product = market.code==="INTL"?await request(`/storefront/products/${encodeURIComponent(slug)}?market=INTERNATIONAL`):await seoProduct(slug);
   if (!product || typeof product.slug !== "string") return {robots: {index: false}};
   const title = plainText(product.seoTitleVi || product.name || product.titleVi) || "THE 1970";
   const description = plainText(product.seoDescriptionVi || product.shortDescription || product.description).slice(0, 180);
@@ -111,10 +114,12 @@ export default async function ProductDetailPage({
   const [{slug},query,language] = await Promise.all([params,searchParams,storefrontLanguage()]);
   if (!validSlug(slug)) notFound();
 
+  const market=marketFromHost((await headers()).get("host")||"");
+  const marketParam=market.code==="INTL"?"INTERNATIONAL":"VN";
   const [rawProduct, rawProducts, rawHomepage] = await Promise.all([
-    request(`/storefront/products/${encodeURIComponent(slug)}`),
-    request("/storefront/products"),
-    request("/storefront/homepage?market=VN"),
+    request(`/storefront/products/${encodeURIComponent(slug)}?market=${marketParam}`),
+    request(`/storefront/products?market=${marketParam}`),
+    request(`/storefront/homepage?market=${marketParam}`),
   ]);
 
   if (!rawProduct || !validSlug(rawProduct.slug)) notFound();
@@ -163,12 +168,12 @@ export default async function ProductDetailPage({
     if (!validSlug(slug) || slug.toLowerCase()===product.slug.toLowerCase()) return null;
     const listed = publishedBySlug.get(slug.toLowerCase());
     if (listed) return listed;
-    const row = await request(`/storefront/products/${encodeURIComponent(slug)}`);
+    const row = await request(`/storefront/products/${encodeURIComponent(slug)}?market=${marketParam}`);
     return row && validSlug(row.slug) && row.slug.toLowerCase()!==product.slug.toLowerCase() ? normalizeProduct(row,language) : null;
   }))).filter((item): item is ReturnType<typeof normalizeProduct>=>item!==null).slice(0,9);
   const canonical = siteOrigin() + productPath(product.slug);
   const offers = product.variants.filter((v: {price: number}) => Number.isFinite(v.price) && v.price > 0).map((v: {price:number;stock:number;sku:string}) => ({
-    "@type": "Offer", url: canonical, priceCurrency: "VND", price: v.price,
+    "@type": "Offer", url: canonical, priceCurrency: market.currency, price: v.price,
     availability: v.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
     ...(v.sku ? {sku: v.sku} : {}),
   }));
@@ -179,6 +184,6 @@ export default async function ProductDetailPage({
     ...(offers.length ? {offers} : {})};
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd).replace(/</g, "\\u003c")}} />
-    <ProductDetailClient key={product.id} product={product} siblingColors={siblingColors} related={related} options={options} detail={detail} mix={mix} language={language} bottom={config.bottom} />
+    <ProductDetailClient key={product.id} product={product} siblingColors={siblingColors} related={related} options={options} detail={detail} mix={mix} language={language} currency={market.currency} bottom={config.bottom} />
   </>;
 }

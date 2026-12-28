@@ -60,11 +60,11 @@ type CartItem = {
 
 const CART_KEY = "the1970_cart";
 
-function money(value: number) {
-  return new Intl.NumberFormat("vi-VN", {
+function money(value: number,currency:"USD"|"VND"="VND") {
+  return new Intl.NumberFormat(currency==="USD"?"en-US":"vi-VN", {
     style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
+    currency,
+    maximumFractionDigits: currency==="USD"?2:0,
   }).format(value || 0);
 }
 
@@ -115,6 +115,7 @@ export default function ProductDetailClient({
   detail = {},
   mix = [],
   language = "vi",
+  currency = "VND",
 }: {
   product: Product;
   related?: Product[];
@@ -124,6 +125,7 @@ export default function ProductDetailClient({
   detail?: ProductDetailContent;
   mix?: Product[];
   language?: DetailLanguage;
+  currency?: "USD"|"VND";
 }) {
   const t=(vi:string,en:string)=>language==="en"?en:vi;
   const colors = useMemo(
@@ -386,10 +388,10 @@ export default function ProductDetailClient({
                   <h1>{product.name}</h1>
                 <div className="ts-pdp-price-wrap">
                   <strong>
-                    {displayPrice > 0 ? money(displayPrice) : t("Liên hệ","Contact us")}
+                    {displayPrice > 0 ? money(displayPrice,currency) : t("Liên hệ","Contact us")}
                   </strong>
                   {comparePrice > displayPrice && displayPrice > 0 ? (
-                    <del>{money(comparePrice)}</del>
+                    <del>{money(comparePrice,currency)}</del>
                   ) : null}
                 </div>
                 {selectedColor ? <div className="ts-pdp-subtitle">{language==="en"?catalogEnglish(selectedColor):selectedColor}</div> : null}
@@ -571,7 +573,7 @@ export default function ProductDetailClient({
 
 
             </div>
-            {showMix && <StyleWith key={product.id} products={mix} language={language}/>}
+            {showMix && <StyleWith key={product.id} products={mix} language={language} currency={currency}/>}
           </aside>
         </div>
 
@@ -582,6 +584,7 @@ export default function ProductDetailClient({
           {bottom.relatedEnabled && <ProductRail
             title={t("Có thể bạn quan tâm","You may also like")}
             language={language}
+            currency={currency}
             columns={bottom.columns}
             items={related.slice(0,bottom.relatedLimit).map(item=>{
               const prices=item.variants.map(variant=>variant.price).filter(price=>price>0);
@@ -593,7 +596,7 @@ export default function ProductDetailClient({
               ? <video style={{height:bottom.mediaHeight||undefined,maxHeight:bottom.mediaHeight?"none":undefined,objectFit:"cover",objectPosition:`${bottom.mediaPositionX}% ${bottom.mediaPositionY}%`}} src={bottom.mediaUrl} controls playsInline preload="metadata" aria-label={bottom.mediaAlt||t("Video The 1970","The 1970 video")}/>
               : <img style={{height:bottom.mediaHeight||undefined,maxHeight:bottom.mediaHeight?"none":undefined,objectFit:"cover",objectPosition:`${bottom.mediaPositionX}% ${bottom.mediaPositionY}%`}} src={bottom.mediaUrl} alt={bottom.mediaAlt} loading="lazy" decoding="async"/>}
           </section>}
-          {bottom.recentEnabled && <ProductRail title={t("Đã xem gần đây","Recently viewed")} language={language} columns={bottom.columns} items={recent}/>}
+          {bottom.recentEnabled && <ProductRail title={t("Đã xem gần đây","Recently viewed")} language={language} currency={currency} columns={bottom.columns} items={recent}/>}
           <footer className="pdp-detailed-footer" style={{color:bottom.footerTextColor,backgroundImage:bottom.footerBackgroundUrl?`url(${JSON.stringify(bottom.footerBackgroundUrl)})`:undefined,backgroundSize:"cover",backgroundPosition:`${bottom.footerBackgroundX}% ${bottom.footerBackgroundY}%`,fontFamily:bottom.footerFont,"--footer-font-size":`${bottom.footerFontSize}px`,"--footer-title-size":`${bottom.footerTitleSize}px`} as CSSProperties}>
             <div className="pdp-footer-columns">
               {bottom.footerColumns.map((column,index)=><section key={index}>
@@ -659,7 +662,7 @@ export default function ProductDetailClient({
                     </p>
                     <div>
                       <span>SL {item.qty}</span>
-                      <strong>{money(item.price * item.qty)}</strong>
+                      <strong>{money(item.price * item.qty,currency)}</strong>
                     </div>
                     <button
                       type="button"
@@ -676,7 +679,7 @@ export default function ProductDetailClient({
           <footer>
             <div>
               <span>{t("Tạm tính","Subtotal")}</span>
-              <strong>{money(cartTotal)}</strong>
+              <strong>{money(cartTotal,currency)}</strong>
             </div>
             <Link className="pdp-checkout-link" href="/cart">{t("THANH TOÁN","CHECKOUT")}</Link>
           </footer>
@@ -747,7 +750,7 @@ function DetailDrawer({language,kind,onClose,product,detail,sizes,selectedColor,
 }
 
 
-function StyleWith({products,language}: {products: Product[];language:DetailLanguage}) {
+function StyleWith({products,language,currency}: {products: Product[];language:DetailLanguage;currency:"USD"|"VND"}) {
   const t=(vi:string,en:string)=>language==="en"?en:vi;
   const [page, setPage] = useState(0);
   const pageSize = 3;
@@ -768,7 +771,7 @@ function StyleWith({products,language}: {products: Product[];language:DetailLang
         const prices=item.variants.map(variant=>variant.price).filter(price=>price>0);
         return <li key={item.id}><Link href={`/products/${encodeURIComponent(item.slug)}`}>
           {item.imageUrl ? <img src={optimizedImage(item.imageUrl,480)} alt="" loading="lazy" decoding="async"/> : null}
-          <span className="pdp-style-copy"><strong>{item.name}</strong><span>{prices.length ? money(Math.min(...prices)) : t("Liên hệ","Contact us")}</span></span>
+          <span className="pdp-style-copy"><strong>{item.name}</strong><span>{prices.length ? money(Math.min(...prices),currency) : t("Liên hệ","Contact us")}</span></span>
         </Link></li>;
       })}
     </ul>
@@ -778,7 +781,7 @@ function StyleWith({products,language}: {products: Product[];language:DetailLang
 
 type RailProduct = {slug:string;name:string;imageUrl:string;price:number;spin?:Spin360|null};
 
-function ProductRail({title,language,columns,items}:{title:string;language:DetailLanguage;columns:number;items:RailProduct[]}){
+function ProductRail({title,language,columns,items,currency}:{title:string;language:DetailLanguage;columns:number;items:RailProduct[];currency:"USD"|"VND"}){
   const track=useRef<HTMLUListElement>(null);
   const [edges,setEdges]=useState({start:true,end:true});
   useEffect(()=>{
@@ -809,7 +812,7 @@ function ProductRail({title,language,columns,items}:{title:string;language:Detai
         <Link className="pdp-bottom-card" href={`/products/${encodeURIComponent(item.slug)}`}>
           <span className="pdp-bottom-card-image">{item.imageUrl&&<img src={optimizedImage(item.imageUrl,480)} alt={item.name} loading="lazy" decoding="async"/>}</span>
           <strong>{item.name}</strong>
-          {item.price>0&&<span>{money(item.price)}</span>}
+          {item.price>0&&<span>{money(item.price,currency)}</span>}
         </Link>
         {hasSpin360(item.spin)&&<div className="pdp-bottom-spin"><ProductSpin360 spin={item.spin} name={item.name} compact/></div>}
       </li>)}

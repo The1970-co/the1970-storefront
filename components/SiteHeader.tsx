@@ -480,7 +480,7 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
     let navRequest = 0;
     function refreshNavigation() {
       const requestId = ++navRequest;
-      void fetch("/api/storefront/navigation?market=VN", {
+      void fetch("/api/storefront/navigation?market="+ (["the1970.co","www.the1970.co"].includes(window.location.hostname)?"INTERNATIONAL":"VN"), {
         cache: "no-store",
       })
       .then(async (response) => {
@@ -503,7 +503,7 @@ export default function SiteHeader({language="vi"}:{language?:StorefrontLanguage
     refreshNavigation();
     window.addEventListener("focus", refreshNavigation);
 
-    void fetch("/api/storefront/settings?market=VN", {
+    void fetch("/api/storefront/settings?market="+ (["the1970.co","www.the1970.co"].includes(window.location.hostname)?"INTERNATIONAL":"VN"), {
       cache: "no-store",
     })
       .then(async (response) => {

@@ -56,6 +56,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (!safeOrigin(request)) return fail("Yêu cầu không hợp lệ.",403);
   const path = (await params).path.join("/");
   if (path !== "orders" && path !== "payos/status" && path !== "quote/us" && path !== "paypal-sandbox/start" && path !== "paypal-sandbox/capture") return fail("Không tìm thấy API.", 404);
+  if (["https://the1970.co","https://www.the1970.co"].includes(request.nextUrl.origin) && ["orders","payos/status"].includes(path)) return fail("Use US checkout.",403);
   const sandboxSite=process.env.NEXT_PUBLIC_PAYPAL_SANDBOX_ENABLED==="true" && request.nextUrl.origin===process.env.NEXT_PUBLIC_PAYPAL_SANDBOX_STOREFRONT_URL;
   if(sandboxSite && (path==="orders" || path==="payos/status"))return fail("Sandbox: real checkout disabled.",403);
   const raw = await request.text();

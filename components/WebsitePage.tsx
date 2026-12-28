@@ -36,7 +36,7 @@ export default async function WebsitePage({landingSlug,preview=false}:{landingSl
   const host = h.get("host") || "";
 
   const detectedMarket = marketFromHost(host);
-  const homepageMarket = resolveHomepageMarket(host);
+  const homepageMarket = detectedMarket.code==="INTL"?"INTERNATIONAL":"VN";
 
   const catalogMarket =
     homepageMarket === "VN"
