@@ -1,6 +1,7 @@
 "use client";
 
 import "./cart.css";
+import PayPalSandboxCheckout, {paypalSandboxReturn} from "./PayPalSandboxCheckout";
 
 import { US_STATES, readUsAddress } from "@/lib/us-address";
 import { productNameForLanguage } from "@/lib/localized-product-name";
@@ -105,6 +106,7 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
   const t:Translate=(vi,en)=>english?en:vi;
   const money=(value:number,currency:"USD"|"VND"="VND")=>new Intl.NumberFormat(english?"en-US":"vi-VN",{style:"currency",currency,maximumFractionDigits:currency==="USD"?2:0}).format(value);
   const [country,setCountry]=useState<"VN"|"US">("VN");
+  useEffect(()=>{if(paypalSandboxReturn())setCountry("US");},[]);
   const [usFields,setUsFields]=useState({city:"",state:"",postalCode:""});
   const us=country==="US";
   const usAddress=readUsAddress(usFields);
@@ -342,6 +344,7 @@ export default function CartClient({language}:{language:StorefrontLanguage}){
         {us ? <>
           {items.length>0&&usQuoteStatus==="loading"&&<p role="status">{t("Đang tải giá USD…","Loading USD prices…")}</p>}
           {usQuoteStatus==="error"&&<p role="status">{t("Chưa có giá USD hoặc chưa mở đặt hàng Mỹ cho giỏ này.","US pricing or checkout is unavailable for this bag.")} <button type="button" onClick={refreshUsQuote}>{t("Thử lại","Try again")}</button></p>}
+          <PayPalSandboxCheckout items={items.map(({variantId,qty})=>({variantId,qty}))} subtotal={currentQuote?.subtotal??null} english={english}/>
           {currentQuote&&<><p className="web-cart-note">{t("Thanh toán khi nhận hàng (COD).","Cash on delivery (COD).")}</p>
             <button type="button" className="web-checkout-btn" disabled={busy||!usAddress} onClick={()=>void checkout()}>{busy?t("Đang xử lý…","Processing…"):t("Đặt hàng","Place order")}</button></>}
         </>:settingsLoading?<p className="web-cart-note" role="status">{t("Đang tải cài đặt giỏ hàng…","Loading cart settings…")}</p>:settingsError?<div className="web-cart-error" role="alert">{settingsError} <button type="button" onClick={()=>setSettingsAttempt(v=>v+1)}>{t("Thử lại","Try again")}</button></div>:settings?.checkoutEnabled?<button className="web-checkout-btn" disabled={busy||!hydrated||!items.length||!provinceId||!districtId||!wardCode||(paymentMethod==="COD"?!codEnabled:!qrEnabled)} onClick={()=>void checkout()}>{busy?t("Đang xử lý...","Processing…"):paymentMethod==="VIETQR"?t("Đặt hàng & nhận QR","Place order and get QR code"):t("Đặt hàng","Place order")}</button>:settings?.checkoutEnabled===false?<p className="web-cart-note">{t("Checkout hiện đang tắt trong Cài đặt website.","Checkout is currently unavailable.")}</p>:null}
